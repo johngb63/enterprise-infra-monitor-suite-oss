@@ -178,7 +178,7 @@ def load_config(config_path: str | Path | None = None, demo_override: bool = Fal
         web_auth=WebAuthConfig(
             enabled=bool(auth_raw.get("enabled", False)),
             username=str(auth_raw.get("username", "admin")),
-            password=os.environ.get("WEB_AUTH_PASSWORD", str(auth_raw.get("password", "CHANGE_ME"))),
+            password=os.environ.get("FORTIWAN_WEB_PASSWORD") or os.environ.get("WEB_AUTH_PASSWORD", str(auth_raw.get("password", "CHANGE_ME"))),
         ),
         fortiwan=FortiwanConfig(
             name=str(fw_raw.get("name", "FWN1000B-HQ")),

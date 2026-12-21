@@ -226,7 +226,7 @@ def load_config(path: str | Path | None = None, demo_override: bool = False) -> 
         web_auth=WebAuthConfig(
             enabled=bool(_get(auth_raw, "enabled", False)),
             username=str(_get(auth_raw, "username", "admin")),
-            password=os.environ.get("WEB_AUTH_PASSWORD", str(_get(auth_raw, "password", "CHANGE_ME"))),
+            password=os.environ.get("VSPHERE_WEB_PASSWORD") or os.environ.get("WEB_AUTH_PASSWORD", str(_get(auth_raw, "password", "CHANGE_ME"))),
             protect_metrics=bool(_get(auth_raw, "protect_metrics", False)),
         ),
         portal_links=portal_links,

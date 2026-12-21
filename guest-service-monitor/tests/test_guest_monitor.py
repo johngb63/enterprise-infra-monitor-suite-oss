@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+import ssl
 from pathlib import Path
 
+import certifi
+import httpx
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 
-from app.config import GuestAppSettings
+from app.config import GuestAppSettings, load_config
 from app.main import create_app, evaluate_guest_alerts
 from app.models import GuestSnapshot, GuestStatus, HttpCheckResult, PortProbeResult, utc_now_iso
+from app.prober import async_http_check
 
 
 def test_parent_host_suppression_folds_guest_alerts() -> None:
@@ -93,3 +99,35 @@ def test_demo_api_and_maintenance_window(tmp_path: Path) -> None:
         r_metrics = client.get("/metrics")
         assert r_metrics.status_code == 200
         assert "infra_guest_alive" in r_metrics.text
+
+
+def test_https_probes_apply_certificate_settings(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "http_endpoints:\n"
+        "  - url: https://default.example.test\n"
+        "  - url: https://internal.example.test\n"
+        f"    ca_bundle_path: '{Path(certifi.where()).as_posix()}'\n"
+        "  - url: https://legacy.example.test\n"
+        "    verify_ssl: false\n",
+        encoding="utf-8",
+    )
+    settings = load_config(config)
+    observed: list[bool | ssl.SSLContext] = []
+    client = httpx.AsyncClient
+
+    def mock_client(*, verify: bool | ssl.SSLContext, **kwargs) -> httpx.AsyncClient:
+        observed.append(verify)
+        transport = httpx.MockTransport(lambda request: httpx.Response(200))
+        return client(transport=transport, **kwargs)
+
+    monkeypatch.setattr("app.prober.httpx.AsyncClient", mock_client)
+    for endpoint in settings.http_endpoints:
+        endpoint.check_tls_expiry = False
+        assert asyncio.run(async_http_check(endpoint)).ok
+
+    assert observed[0] is True
+    assert isinstance(observed[1], ssl.SSLContext)
+    assert observed[1].check_hostname
+    assert observed[1].verify_mode == ssl.CERT_REQUIRED
+    assert observed[2] is False

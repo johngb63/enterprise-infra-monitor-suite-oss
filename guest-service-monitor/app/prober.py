@@ -24,6 +24,13 @@ from app.models import HttpCheckResult, PortProbeResult, utc_now_iso
 logger = logging.getLogger("guest_service_monitor.prober")
 
 
+def _verified_tls_context(ca_bundle_path: str) -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    if ca_bundle_path:
+        context.load_verify_locations(cafile=ca_bundle_path)
+    return context
+
+
 async def async_ping(ip: str, timeout_sec: float = 1.2) -> tuple[bool, float | None]:
     """跨平台非同步單次 ICMP Ping（Linux / Windows 相容），無需 root raw socket 權限。"""
     if not ip:
@@ -148,7 +155,10 @@ async def async_http_check(cfg: HttpEndpointConfig) -> HttpCheckResult:
 
     t0 = time.perf_counter()
     try:
-        async with httpx.AsyncClient(verify=False, follow_redirects=True, timeout=cfg.timeout_seconds) as client:
+        verify: bool | ssl.SSLContext = cfg.verify_ssl
+        if cfg.verify_ssl and cfg.ca_bundle_path:
+            verify = _verified_tls_context(cfg.ca_bundle_path)
+        async with httpx.AsyncClient(verify=verify, follow_redirects=True, timeout=cfg.timeout_seconds) as client:
             resp = await client.get(cfg.url, headers=headers, extensions=extensions)
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             status_code = resp.status_code
@@ -199,8 +209,6 @@ def discover_pve_mac_ips_sync(nodes: list[PveMacDiscoveryNode], subnets: list[st
         return {}, {}
 
     guest_macs: dict[str, str] = {}
-    ctx = ssl._create_unverified_context()
-
     for nd in nodes:
         if not nd.endpoint or not nd.token_id or not nd.token_secret:
             continue
@@ -209,6 +217,7 @@ def discover_pve_mac_ips_sync(nodes: list[PveMacDiscoveryNode], subnets: list[st
             base = base + "/api2/json"
         hdr = {"Authorization": f"PVEAPIToken={nd.token_id}={nd.token_secret}"}
         try:
+            ctx = _verified_tls_context(nd.ca_bundle_path) if nd.verify_ssl else ssl._create_unverified_context()
             req = urllib.request.Request(f"{base}/cluster/resources?type=vm", headers=hdr)
             res = json.loads(urllib.request.urlopen(req, context=ctx, timeout=8).read()).get("data") or []
             for r in res:

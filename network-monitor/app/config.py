@@ -107,7 +107,7 @@ def load_config(config_path: str | Path | None = None, demo_override: bool = Fal
 
     auth_pw = _resolve_secret(
         str(auth_cfg.get("password") or ""),
-        str(auth_cfg.get("password_env") or "WEB_AUTH_PASSWORD"),
+        str(auth_cfg.get("password_env") or "NETWORK_WEB_PASSWORD"),
     )
     auth_enabled = bool(auth_cfg.get("enabled", False))
     if auth_enabled and not auth_pw:

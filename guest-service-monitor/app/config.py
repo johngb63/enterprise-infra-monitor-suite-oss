@@ -44,6 +44,8 @@ class HttpEndpointConfig:
     expected_keyword: str = ""
     timeout_seconds: float = 5.0
     check_tls_expiry: bool = True
+    verify_ssl: bool = True
+    ca_bundle_path: str = ""
 
 
 @dataclass
@@ -52,7 +54,8 @@ class PveMacDiscoveryNode:
     endpoint: str
     token_id: str = ""
     token_secret: str = ""
-    verify_ssl: bool = False
+    verify_ssl: bool = True
+    ca_bundle_path: str = ""
 
 
 @dataclass
@@ -147,7 +150,8 @@ def load_config(path: str | Path | None = None, demo_override: bool = False) -> 
                 endpoint=str(item.get("endpoint")).rstrip("/"),
                 token_id=str(os.environ.get(str(item.get("token_id_env") or ""), "") or item.get("token_id") or ""),
                 token_secret=tsec,
-                verify_ssl=bool(item.get("verify_ssl", False)),
+                verify_ssl=bool(item.get("verify_ssl", True)),
+                ca_bundle_path=str(item.get("ca_bundle_path") or "").strip(),
             )
         )
 
@@ -182,6 +186,8 @@ def load_config(path: str | Path | None = None, demo_override: bool = False) -> 
                 expected_keyword=str(item.get("expected_keyword") or ""),
                 timeout_seconds=float(item.get("timeout_seconds") or 5.0),
                 check_tls_expiry=bool(item.get("check_tls_expiry", True)),
+                verify_ssl=bool(item.get("verify_ssl", True)),
+                ca_bundle_path=str(item.get("ca_bundle_path") or "").strip(),
             )
         )
 
