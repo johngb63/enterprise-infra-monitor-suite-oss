@@ -1,0 +1,7 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pyyaml>=6.0.2
+prometheus-client>=0.21.0
+pysnmp>=7.1.0
+# SSH 唯讀輔助採集為可選功能（若啟用 ssh.enabled 請取消註解）
+# paramiko==3.5.1

@@ -1,0 +1,53 @@
+# Docker Compose 正式環境專用 Portal 設定範本
+# 複製為 portal/config.yaml 使用；後端 URL 指向 docker-compose.yml 的內部服務名稱。
+
+portal:
+  site_title: "企業內網監控戰情室"
+  host: "0.0.0.0"
+  port: 8088
+
+auth:
+  enabled: true
+  username: "admin"
+  password: "" # 由 .env 的 PORTAL_AUTH_PASSWORD 注入
+  session_ttl_hours: 12
+
+backends:
+  asa:
+    label: "Cisco ASA VPN"
+    url: "http://asa-vpn-monitor:8080"
+    auth_enabled: false
+  fortiwan:
+    label: "FortiWAN 流量/資安"
+    url: "http://fortiwan-monitor:8081"
+    auth_enabled: true
+    username: "admin"
+    password_env: "FORTIWAN_WEB_PASSWORD"
+  proxmox:
+    label: "Proxmox VE Cluster"
+    url: "http://proxmox-monitor:8082"
+    auth_enabled: true
+    username: "admin"
+    password_env: "PROXMOX_WEB_PASSWORD"
+  vsphere:
+    label: "VMware vSphere 6.5"
+    url: "http://vsphere-monitor:8083"
+    auth_enabled: true
+    username: "admin"
+    password_env: "VSPHERE_WEB_PASSWORD"
+  hardware:
+    label: "硬體與儲存 (OOB / SAN / NAS)"
+    url: "http://hardware-nas-monitor:8084"
+    auth_enabled: true
+    username: "admin"
+    password_env: "HARDWARE_WEB_PASSWORD"
+  guests:
+    label: "Guest 與關鍵服務"
+    url: "http://guest-service-monitor:8085"
+    auth_enabled: true
+    username: "admin"
+    password_env: "GUEST_WEB_PASSWORD"
+  network:
+    label: "網路交換器"
+    url: "http://network-monitor:8086"
+    auth_enabled: false

@@ -1,0 +1,65 @@
+# Docker Compose 正式環境專用 Telegram Notifier 設定範本
+# 複製為 telegram-notifier/config.yaml 使用；各模組 URL 指向 docker-compose.yml 內部服務名稱。
+
+telegram:
+  bot_token: "" # 由 .env 的 TELEGRAM_BOT_TOKEN 注入
+  chat_ids: []  # 由 .env 的 TELEGRAM_CHAT_ID 注入（支援逗號分隔）
+  min_severity: "critical"
+  cooldown_minutes: 60
+  notify_on_resolve: true
+  daily_report_time: "08:30"
+  timezone: "Asia/Taipei"
+
+polling:
+  interval_seconds: 30
+  database_path: "./data/telegram_notifier.db"
+  public_host: "https://monitor.example.internal"
+
+monitors:
+  asa:
+    label: "Cisco ASA VPN"
+    url: "http://asa-vpn-monitor:8080"
+    public_url: "https://monitor.example.internal/#asa"
+    auth_enabled: false
+    username: "admin"
+    password_env: "ASA_WEB_PASSWORD"
+  fortiwan:
+    label: "FortiWAN 流量/資安"
+    url: "http://fortiwan-monitor:8081"
+    public_url: "https://monitor.example.internal/#fortiwan"
+    auth_enabled: true
+    username: "admin"
+    password_env: "FORTIWAN_WEB_PASSWORD"
+  proxmox:
+    label: "Proxmox VE Cluster"
+    url: "http://proxmox-monitor:8082"
+    public_url: "https://monitor.example.internal/#proxmox"
+    auth_enabled: true
+    username: "admin"
+    password_env: "PROXMOX_WEB_PASSWORD"
+  vsphere:
+    label: "VMware vSphere 6.5"
+    url: "http://vsphere-monitor:8083"
+    public_url: "https://monitor.example.internal/#vsphere"
+    auth_enabled: true
+    username: "admin"
+    password_env: "VSPHERE_WEB_PASSWORD"
+  hardware:
+    label: "硬體與儲存 (OOB / SAN / NAS)"
+    url: "http://hardware-nas-monitor:8084"
+    public_url: "https://monitor.example.internal/#hardware"
+    auth_enabled: true
+    username: "admin"
+    password_env: "HARDWARE_WEB_PASSWORD"
+  guests:
+    label: "Guest 與關鍵服務"
+    url: "http://guest-service-monitor:8085"
+    public_url: "https://monitor.example.internal/#guests"
+    auth_enabled: true
+    username: "admin"
+    password_env: "GUEST_WEB_PASSWORD"
+  network:
+    label: "網路交換器"
+    url: "http://network-monitor:8086"
+    public_url: "https://monitor.example.internal/#network"
+    auth_enabled: false

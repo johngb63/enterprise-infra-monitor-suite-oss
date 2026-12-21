@@ -1,0 +1,52 @@
+portal:
+  site_title: "Enterprise 企業內網監控中心"
+  host: "0.0.0.0"
+  port: 8088
+
+auth:
+  enabled: true
+  username: "admin"
+  password: "" # 由 /etc/it-monitor-portal.env 的 PORTAL_AUTH_PASSWORD 注入
+  session_ttl_hours: 12
+
+backends:
+  asa:
+    label: "Cisco ASA VPN"
+    url: "http://127.0.0.1:8080"
+    auth_enabled: false
+  fortiwan:
+    label: "FortiWAN 流量/資安"
+    url: "http://127.0.0.1:8081"
+    auth_enabled: true
+    username: "admin"
+    password_env: "FORTIWAN_WEB_PASSWORD"
+  proxmox:
+    label: "Proxmox VE Cluster"
+    url: "http://127.0.0.1:8082"
+    auth_enabled: true
+    username: "admin"
+    password_env: "PROXMOX_WEB_PASSWORD"
+  vsphere:
+    label: "VMware vSphere 6.5"
+    url: "http://127.0.0.1:8083"
+    auth_enabled: true
+    username: "admin"
+    password_env: "VSPHERE_WEB_PASSWORD"
+  hardware:
+    label: "硬體與儲存 (OOB / SAN / NAS)"
+    url: "http://127.0.0.1:8084"
+    auth_enabled: true
+    username: "admin"
+    password_env: "HARDWARE_WEB_PASSWORD"
+  guests:
+    label: "Guest 與關鍵服務"
+    url: "http://127.0.0.1:8085"
+    auth_enabled: true
+    username: "admin"
+    password_env: "GUEST_WEB_PASSWORD"
+  network:
+    label: "網路交換器與拓樸"
+    url: "http://127.0.0.1:8086"
+    auth_enabled: true
+    username: "admin"
+    password_env: "NETWORK_WEB_PASSWORD"

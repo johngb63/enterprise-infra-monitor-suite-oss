@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proxmox VE Cluster 全方位即時監控戰情室</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --orange: #f97316;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    /* ── 三套戰情室統一頂部導覽列 ── */
+    .portal-bar {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .portal-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .portal-title {
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      margin-right: 6px;
+    }
+    .portal-link {
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: rgba(30, 41, 59, 0.65);
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .portal-link:hover {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .portal-link.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(234, 179, 8, 0.18); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .badge-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, select, input[type="text"], input[type="url"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+    .btn {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { background: #273449; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-sm { padding: 3px 8px; font-size: 12px; }
+    .btn-danger { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+
+    main { max-width: 97vw; margin: 0 auto; padding: 16px 20px 48px; }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 14px;
+    }
+
+    .alert-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .alert-item {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .alert-critical { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .alert-warning { background: rgba(234, 179, 8, 0.13); border: 1px solid rgba(234, 179, 8, 0.42); color: #fef08a; }
+    .alert-rec { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .kpi-value { font-size: 25px; font-weight: 700; color: #f8fafc; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1100px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; color: #f8fafc; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 13px;
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    .tab:hover { color: #f8fafc; background: rgba(148, 163, 184, 0.1); }
+    .tab.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.45);
+      font-weight: 600;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--panel-alt); white-space: nowrap; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    tr.clickable { cursor: pointer; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+    .bar-track {
+      width: 100%;
+      min-width: 72px;
+      height: 7px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #263246;
+      margin-top: 3px;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+    .chart-box {
+      width: 100%;
+      height: 215px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .node-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      transition: border-color 0.15s;
+    }
+    .node-card:hover { border-color: var(--accent); }
+    .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; font-size: 12.5px; }
+    .kv-item { background: rgba(15, 23, 42, 0.6); padding: 7px 9px; border-radius: 6px; border: 1px solid #243045; }
+    .kv-k { color: var(--muted); font-size: 11px; }
+    .kv-v { color: #f8fafc; font-weight: 600; margin-top: 2px; }
+
+    .detail-drawer {
+      background: #131d31;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .detail-drawer.open { display: block; }
+    .scope-bar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .scope-bar.visible { display: flex; }
+    .scope-label { color: var(--muted); font-size: 12.5px; font-weight: 600; margin-right: 4px; }
+    .scope-btn {
+      background: var(--panel-alt);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .scope-btn:hover { border-color: var(--accent); color: #fff; }
+    .scope-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .scope-btn.standalone.active {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: rgba(168, 85, 247, 0.75);
+      color: #e9d5ff;
+    }
+    .warn-list { margin: 6px 0 0; padding-left: 18px; color: #fde047; font-size: 12.5px; }
+    .muted-row { opacity: 0.55; }
+    .text-ok { color: #4ade80; }
+    .text-warn { color: #facc15; }
+    .text-err { color: #f87171; }
+    .text-muted { color: var(--muted); }
+    .empty { color: var(--muted); text-align: center; padding: 24px 12px; }
+  </style>
+</head>
+<body>
+  <!-- 三套基礎架構監控統一導覽列 -->
+  <div class="portal-bar">
+    <div class="portal-nav" id="portalNav">
+      <span class="portal-title">維運戰情室切換：</span>
+    </div>
+    <div class="text-muted">Prometheus <span class="mono">/metrics</span> ｜ Zabbix <span class="mono">/api/zabbix/lld</span> &amp; <span class="mono">/api/zabbix/stats</span></div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <h1 id="clusterTitle">Proxmox VE Cluster 監控戰情室</h1>
+      <span id="statusBadge" class="badge badge-info">載入中...</span>
+      <span id="quorumBadge" class="badge badge-muted">Quorum</span>
+      <span id="pbsBadge" class="badge badge-muted">PBS</span>
+      <span id="sshBadge" class="badge badge-muted">SSH 深層採集</span>
+    </div>
+    <div class="toolbar">
+      <select id="refreshInterval" title="自動更新頻率">
+        <option value="15000">15 秒自動更新</option>
+        <option value="30000" selected>30 秒自動更新</option>
+        <option value="60000">60 秒自動更新</option>
+        <option value="0">暫停自動更新</option>
+      </select>
+      <button class="btn btn-primary" id="btnPollNow">立即採集</button>
+      <a class="btn" href="/api/export/vms.csv">匯出 VM CSV</a>
+      <a class="btn" href="/api/export/backups.csv">匯出 RPO 稽核 CSV</a>
+      <a class="btn" href="/api/export/snapshot.json">JSON 快照</a>
+      <a class="btn btn-danger" id="btnLogout" href="/logout" style="display:none;">登出</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 主 Cluster / 獨立單機 環境一鍵切換列 -->
+    <div class="scope-bar" id="scopeBar"></div>
+
+    <div class="meta-bar" id="metaBar">正在連線至監控後端...</div>
+
+    <!-- 重點告警即時橫幅 -->
+    <div class="alert-stack" id="topAlertStack"></div>
+
+    <!-- 6 張核心 KPI -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- 單台 VM / Node 深度趨勢檢視抽屜 -->
+    <section class="detail-drawer" id="detailDrawer">
+      <div class="card-header">
+        <h3 class="card-title" id="drawerTitle">深度檢視</h3>
+        <button class="btn btn-sm" onclick="closeDrawer()">關閉檢視</button>
+      </div>
+      <div id="drawerBody"></div>
+    </section>
+
+    <!-- 7 大功能分頁 -->
+    <div class="tabs" id="mainTabs">
+      <button class="tab active" data-tab="overview">總覽與 24h 趨勢</button>
+      <button class="tab" data-tab="nodes">節點 / N-1 容災 / 3節點就緒度</button>
+      <button class="tab" data-tab="vms">VM / LXC 與設定體檢</button>
+      <button class="tab" data-tab="storage">iSCSI / Multipath / Thin / NFS</button>
+      <button class="tab" data-tab="backup">PBS 備份 RPO 與遺忘快照</button>
+      <button class="tab" data-tab="alerts">告警中心與 Teams Webhook</button>
+      <button class="tab" data-tab="tasks">Cluster 任務日誌</button>
+    </div>
+
+    <!-- Tab 1: 總覽與 24h 趨勢 -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Cluster 24 小時運算與 I/O Wait 趨勢</h3>
+            <span class="text-muted" style="font-size:12px;">iowait 飆高＝底層 iSCSI/NFS 儲存正在卡頓</span>
+          </div>
+          <div class="chart-box" id="chartClusterCpu"></div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#38bdf8"></span>CPU 使用率 (%)</span>
+            <span><span class="legend-dot" style="background:#ef4444"></span>平均 I/O Wait (%)</span>
+            <span><span class="legend-dot" style="background:#a855f7"></span>記憶體使用率 (%)</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Cluster 24 小時磁碟與網路總吞吐 (MB/s)</h3>
+            <span class="text-muted" style="font-size:12px;">跨全體運行中 VM 彙總速率</span>
+          </div>
+          <div class="chart-box" id="chartClusterIo"></div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#f97316"></span>Disk Write (MB/s)</span>
+            <span><span class="legend-dot" style="background:#22c55e"></span>Disk Read (MB/s)</span>
+            <span><span class="legend-dot" style="background:#38bdf8"></span>Net Total (MB/s)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">🔥 Top 5 吃 CPU 怪獸 VM</h3></div>
+          <div id="topCpuList"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">💾 Top 5 磁碟寫入怪獸 VM (MB/s)</h3></div>
+          <div id="topDiskList"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">🌐 Top 5 網路流量 VM (MB/s)</h3></div>
+          <div id="topNetList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 節點 / N-1 容災 / 3 節點擴充就緒度 -->
+    <section class="tab-panel" id="tab-nodes">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">實體節點健康總覽（點選節點可檢視 24h 趨勢）</h3>
+        </div>
+        <div class="grid-2" id="nodesGrid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">⚡ Cluster N-1 節點容災承載模擬</h3>
+            <span class="text-muted" style="font-size:12px;">模擬單一主機突然斷電，剩餘節點是否扛得住</span>
+          </div>
+          <div class="table-wrap" id="failoverTable"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">✅ 3 節點 Cluster 擴充與 HA 就緒度檢核</h3>
+          </div>
+          <div class="table-wrap" id="readinessTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: VM / LXC 與設定體檢 -->
+    <section class="tab-panel" id="tab-vms">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">VM / LXC 即時資源與設定風險體檢（點選任一列開啟單機 24h 趨勢）</h3>
+          <div class="toolbar">
+            <input type="text" id="vmSearch" placeholder="搜尋 VMID / 名稱 / IP..." />
+            <select id="vmNodeFilter"><option value="">全部節點</option></select>
+            <select id="vmRiskFilter">
+              <option value="all">全部 VM</option>
+              <option value="warn">僅顯示有體檢警示</option>
+              <option value="critical">僅顯示關鍵 VM</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" id="vmTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 儲存 / iSCSI / Multipath / LVM-Thin / NFS / SMART -->
+    <section class="tab-panel" id="tab-storage">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">PVE 儲存池水位與空間耗盡預測（共享儲存已自動去重合併）</h3>
+          <label style="font-size:12.5px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="showAllStorages" /> 顯示 ESXi 遷移來源與 0B Raw iSCSI Target
+          </label>
+        </div>
+        <div class="table-wrap" id="storageTableWrap"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🔗 iSCSI Multipath 雙控路徑健康</h3>
+            <span class="text-muted" style="font-size:12px;">由 SSH 唯讀解析 multipath -ll</span>
+          </div>
+          <div class="table-wrap" id="multipathTableWrap"></div>
+          <h4 style="margin:14px 0 8px;font-size:13px;color:var(--muted);">iSCSI Active Sessions</h4>
+          <div class="table-wrap" id="iscsiSessionWrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">⚠️ LVM-Thin Metadata 水位 &amp; NFS 延遲探測</h3>
+          </div>
+          <h4 style="margin:0 0 8px;font-size:13px;color:var(--muted);">LVM-Thin Pool（Metadata 滿了整池會鎖死！）</h4>
+          <div class="table-wrap" id="lvmThinWrap"></div>
+          <h4 style="margin:16px 0 8px;font-size:13px;color:var(--muted);">NFS 掛載健康與即時延遲 (ms)</h4>
+          <div class="table-wrap" id="nfsTableWrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">💿 實體硬碟 SMART 健康與 SSD Wearout 壽命監控</h3>
+        </div>
+        <div class="table-wrap" id="disksTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 5: PBS 備份 RPO 與遺忘快照稽核 -->
+    <section class="tab-panel" id="tab-backup">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Proxmox Backup Server (PBS) Datastore 總覽</h3>
+        </div>
+        <div class="grid-3" id="pbsCards"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">🛡️ VM 備份覆蓋率與 RPO 達標矩陣（自動揪出裸奔 VM）</h3>
+          <a class="btn btn-sm" href="/api/export/backups.csv">匯出稽核報表 CSV</a>
+        </div>
+        <div class="table-wrap" id="backupCoverageWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">👻 PBS 孤兒備份（PVE 已刪除 VM）與 0-Byte 異常快照稽核</h3>
+          <span class="text-muted" style="font-size:12px;">清理已除役 VM 舊備份可釋放 PBS 儲存空間</span>
+        </div>
+        <div class="table-wrap" id="pbsOrphansWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">📸 遺忘快照稽核表（過久快照會膨脹 iSCSI 並拖慢 DB 寫入）</h3>
+        </div>
+        <div class="table-wrap" id="snapshotsWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 6: 告警中心與 Teams Webhook -->
+    <section class="tab-panel" id="tab-alerts">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">📣 Microsoft Teams Webhook 告警推播控制台</h3>
+          <span id="teamsStatusBadge" class="badge badge-muted">未啟用</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <input type="url" id="teamsTestUrl" style="flex:1;min-width:280px;" placeholder="可留空直接用 config.yaml 的 Webhook URL，或貼上臨時 Teams Workflow URL 測試..." />
+          <button class="btn btn-primary" id="btnTestTeams">發送測試 Teams 卡片</button>
+          <a class="btn" href="/api/export/alerts.csv">匯出告警 CSV</a>
+        </div>
+        <div id="teamsTestResult" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">目前作用中告警與靜音管理</h3>
+        </div>
+        <div class="table-wrap" id="allAlertsWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">歷史告警事件與 Teams 推播紀錄</h3>
+        </div>
+        <div class="table-wrap" id="alertHistoryWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 7: Cluster 任務日誌 -->
+    <section class="tab-panel" id="tab-tasks">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Cluster 近期任務日誌 (vzdump / qmigrate / snapshot / start)</h3>
+          <label style="font-size:13px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="taskErrorOnly" /> 僅顯示失敗任務
+          </label>
+        </div>
+        <div class="table-wrap" id="tasksWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let STATE = null;
+    let SCOPED_SNAP = null;
+    let CURRENT_SCOPE = localStorage.getItem("pve_monitor_scope") || "cluster";
+    let refreshTimer = null;
+
+    function esc(s) {
+      if (s === null || s === undefined) return "";
+      return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+    function fmtBytes(b) {
+      if (!b || b <= 0) return "0 B";
+      const u = ["B","KB","MB","GB","TB","PB"];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+      return (b / Math.pow(1024, i)).toFixed(i >= 3 ? 2 : 1) + " " + u[i];
+    }
+    function fmtMBs(bps) {
+      return ((bps || 0) / (1024 * 1024)).toFixed(2);
+    }
+    function fmtUptime(sec) {
+      if (!sec) return "-";
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `${d}天 ${h}時` : `${h}時 ${m}分`;
+    }
+    function fmtTime(iso) {
+      if (!iso) return "-";
+      try {
+        return new Date(iso).toLocaleString("zh-TW", { hour12: false });
+      } catch { return iso; }
+    }
+    function barColor(pct, warn=75, crit=90) {
+      if (pct >= crit) return "#ef4444";
+      if (pct >= warn) return "#eab308";
+      return "#22c55e";
+    }
+    function renderBar(pct, warn=75, crit=90) {
+      const p = Math.max(0, Math.min(100, Number(pct || 0)));
+      return `<div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${barColor(p, warn, crit)}"></div></div>`;
+    }
+    function sevBadge(sev) {
+      if (sev === "critical") return `<span class="badge badge-err">嚴重</span>`;
+      if (sev === "warning" || sev === "warn") return `<span class="badge badge-warn">警告</span>`;
+      if (sev === "ok" || sev === "healthy") return `<span class="badge badge-ok">正常</span>`;
+      return `<span class="badge badge-info">${esc(sev)}</span>`;
+    }
+
+    // ── 純原生 SVG 多線趨勢圖（零外部 CDN 相依） ──
+    function renderSvgLineChart(containerId, points, series, ySuffix="%", forcedMax=null) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!points || points.length < 2) {
+        el.innerHTML = `<div class="empty">尚待累積更多歷史採樣點...</div>`;
+        return;
+      }
+      const W = Math.max(480, Math.floor((el.clientWidth || 720) - 16));
+      const H = Math.max(175, Math.floor((el.clientHeight || 196) - 16));
+      const padL = 46, padR = 16, padT = 14, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      let maxVal = forcedMax !== null ? forcedMax : 10;
+      if (forcedMax === null) {
+        for (const p of points) {
+          for (const s of series) {
+            const v = Number(s.get(p) || 0);
+            if (v > maxVal) maxVal = v;
+          }
+        }
+        maxVal = Math.ceil(maxVal * 1.15);
+      }
+      if (maxVal <= 0) maxVal = 10;
+
+      let grid = "";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH * i) / 4;
+        const val = (maxVal * (4 - i) / 4).toFixed(maxVal >= 20 ? 0 : 1);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#253349" stroke-dasharray="3,3" />`;
+        grid += `<text x="${padL - 6}" y="${y + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${val}${ySuffix}</text>`;
+      }
+
+      // X 軸時間標記
+      const xIdxs = [0, Math.floor(points.length / 2), points.length - 1];
+      for (const idx of xIdxs) {
+        const x = padL + (plotW * idx) / (points.length - 1);
+        const dt = new Date(points[idx].collected_at);
+        const lbl = isNaN(dt) ? "" : dt.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+        grid += `<text x="${x}" y="${H - 6}" fill="#94a3b8" font-size="10" text-anchor="middle">${lbl}</text>`;
+      }
+
+      let paths = "";
+      for (const s of series) {
+        const coords = points.map((p, i) => {
+          const x = padL + (plotW * i) / (points.length - 1);
+          const v = Math.max(0, Number(s.get(p) || 0));
+          const y = padT + plotH - (Math.min(v, maxVal) / maxVal) * plotH;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        paths += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${coords}" />`;
+      }
+
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;width:100%;height:100%;">${grid}${paths}</svg>`;
+    }
+
+    function setScope(scope) {
+      CURRENT_SCOPE = scope;
+      localStorage.setItem("pve_monitor_scope", scope);
+      closeDrawer();
+      if (STATE) renderAll(STATE);
+    }
+
+    function buildScopedSnapshot(rawSnap, scope) {
+      if (!rawSnap) return null;
+      const standaloneNodes = (rawSnap.nodes || []).filter(n => n.is_standalone);
+      if (!standaloneNodes.length || scope === "all") {
+        return rawSnap;
+      }
+
+      const isClusterOnly = scope === "cluster";
+      const targetStandalone = scope.startsWith("standalone:") ? scope.slice("standalone:".length) : "";
+
+      const nodes = (rawSnap.nodes || []).filter(n =>
+        isClusterOnly ? !n.is_standalone : (n.is_standalone && n.name === targetStandalone)
+      );
+      const nodeSet = new Set(nodes.map(n => n.name));
+      const vms = (rawSnap.vms || []).filter(v => nodeSet.has(v.node));
+      const vmTargetSet = new Set(vms.map(v => `${v.node}/${v.vmid}-${v.name}`));
+      const vmOldTargetSet = new Set(vms.map(v => `${v.vmid}-${v.name}`));
+
+      const storages = (rawSnap.storages || []).filter(s => nodeSet.has(s.node));
+      const disks = (rawSnap.disks || []).filter(d => nodeSet.has(d.node));
+      const multipath_luns = (rawSnap.multipath_luns || []).filter(m => nodeSet.has(m.node));
+      const iscsi_sessions = (rawSnap.iscsi_sessions || []).filter(s => nodeSet.has(s.node));
+      const lvm_thin_pools = (rawSnap.lvm_thin_pools || []).filter(p => nodeSet.has(p.node));
+      const nfs_mounts = (rawSnap.nfs_mounts || []).filter(n => nodeSet.has(n.node));
+      const tasks = (rawSnap.tasks || []).filter(t => nodeSet.has(t.node));
+      const backup_coverage = (rawSnap.backup_coverage || []).filter(b => nodeSet.has(b.node));
+
+      const alerts = (rawSnap.alerts || []).filter(a => {
+        if (isClusterOnly) {
+          // 排除專屬於獨立節點的告警
+          for (const sn of standaloneNodes) {
+            if (
+              a.target === sn.name ||
+              a.target.startsWith(`${sn.name}/`) ||
+              a.target.startsWith(`${sn.name}:`) ||
+              a.alert_key.includes(`:${sn.name}:`)
+            ) {
+              return false;
+            }
+          }
+          return true;
+        }
+        // 獨立單機視角：僅保留屬於該單機節點/儲存/磁碟/VM 的告警
+        if (
+          a.target === targetStandalone ||
+          a.target.startsWith(`${targetStandalone}/`) ||
+          a.target.startsWith(`${targetStandalone}:`) ||
+          a.alert_key.includes(`:${targetStandalone}:`) ||
+          vmTargetSet.has(a.target)
+        ) {
+          return true;
+        }
+        if (a.category === "snapshot" && vmOldTargetSet.has(a.target)) {
+          return true;
+        }
+        return false;
+      });
+
+      // 即時重算目前環境的 Cluster/單機彙總 KPI
+      const online = nodes.filter(n => n.status === "online");
+      const totalCores = online.reduce((acc, n) => acc + (n.cpu_cores || 0), 0);
+      const totalRam = online.reduce((acc, n) => acc + (n.mem_total_bytes || 0), 0);
+      const usedRam = online.reduce((acc, n) => acc + (n.mem_used_bytes || 0), 0);
+      const allocVcpus = vms.filter(v => !v.template && v.status === "running").reduce((acc, v) => acc + (v.cpus || 0), 0);
+      const allocRam = vms.filter(v => !v.template && v.status === "running").reduce((acc, v) => acc + (v.mem_max_bytes || 0), 0);
+      const weightedCpu = online.length
+        ? online.reduce((acc, n) => acc + (n.cpu_usage_pct || 0) * Math.max(1, n.cpu_cores || 1), 0) / Math.max(1, totalCores)
+        : 0;
+      const avgIo = online.length
+        ? online.reduce((acc, n) => acc + (n.iowait_pct || 0), 0) / online.length
+        : 0;
+
+      const cluster = {
+        ...rawSnap.cluster,
+        cluster_name: isClusterOnly ? rawSnap.cluster.cluster_name : `${targetStandalone} (獨立單機)`,
+        nodes_online: online.length,
+        nodes_total: nodes.length,
+        expected_nodes: isClusterOnly ? rawSnap.cluster.expected_nodes : 1,
+        quorate: isClusterOnly ? rawSnap.cluster.quorate : (online.length > 0),
+        is_two_node_risk: isClusterOnly ? rawSnap.cluster.is_two_node_risk : false,
+        total_cpu_cores: totalCores,
+        used_cpu_pct: Number(weightedCpu.toFixed(2)),
+        avg_iowait_pct: Number(avgIo.toFixed(2)),
+        total_ram_bytes: totalRam,
+        used_ram_bytes: usedRam,
+        used_ram_pct: totalRam > 0 ? Number((usedRam / totalRam * 100).toFixed(2)) : 0,
+        allocated_vcpus: allocVcpus,
+        vcpu_overcommit_ratio: totalCores > 0 ? Number((allocVcpus / totalCores).toFixed(2)) : 0,
+        allocated_ram_bytes: allocRam,
+        ram_overcommit_ratio: totalRam > 0 ? Number((allocRam / totalRam).toFixed(2)) : 0,
+        vms_total: vms.filter(v => !v.template && v.vm_type === "qemu").length,
+        vms_running: vms.filter(v => !v.template && v.vm_type === "qemu" && v.status === "running").length,
+        lxc_total: vms.filter(v => !v.template && v.vm_type === "lxc").length,
+        lxc_running: vms.filter(v => !v.template && v.vm_type === "lxc" && v.status === "running").length,
+      };
+
+      return {
+        ...rawSnap,
+        cluster,
+        nodes,
+        vms,
+        storages,
+        disks,
+        multipath_luns,
+        iscsi_sessions,
+        lvm_thin_pools,
+        nfs_mounts,
+        tasks,
+        backup_coverage,
+        alerts,
+        pbs_datastores: isClusterOnly ? rawSnap.pbs_datastores : [],
+        pbs_orphan_backups: isClusterOnly ? rawSnap.pbs_orphan_backups : [],
+        failover_simulation: isClusterOnly ? rawSnap.failover_simulation : [],
+        cluster_readiness: isClusterOnly ? rawSnap.cluster_readiness : [],
+      };
+    }
+
+    function renderScopeBar(rawSnap) {
+      const bar = document.getElementById("scopeBar");
+      if (!bar || !rawSnap) return;
+      const standaloneNodes = (rawSnap.nodes || []).filter(n => n.is_standalone);
+      if (!standaloneNodes.length) {
+        bar.classList.remove("visible");
+        CURRENT_SCOPE = "all";
+        return;
+      }
+      // 檢查儲存的 scope 是否依然有效
+      const validScopes = new Set(["cluster", "all", ...standaloneNodes.map(n => `standalone:${n.name}`)]);
+      if (!validScopes.has(CURRENT_SCOPE)) CURRENT_SCOPE = "cluster";
+
+      const clusterNodes = (rawSnap.nodes || []).filter(n => !n.is_standalone);
+      const clusterVms = (rawSnap.vms || []).filter(v => !v.template && !v.is_standalone);
+      const clusterRunning = clusterVms.filter(v => v.status === "running").length;
+
+      let html = `<span class="scope-label">檢視環境切換：</span>`;
+      html += `<button class="scope-btn ${CURRENT_SCOPE === 'cluster' ? 'active' : ''}" onclick="setScope('cluster')">
+        🏢 ${esc(rawSnap.cluster.cluster_name || '主 Cluster')} <span class="badge badge-info">${clusterNodes.length} 台 / ${clusterRunning} VM</span>
+      </button>`;
+      for (const sn of standaloneNodes) {
+        const sc = `standalone:${sn.name}`;
+        const snVms = (rawSnap.vms || []).filter(v => !v.template && v.node === sn.name);
+        const snRun = snVms.filter(v => v.status === "running").length;
+        html += `<button class="scope-btn standalone ${CURRENT_SCOPE === sc ? 'active' : ''}" onclick="setScope('${esc(sc)}')">
+          🖥️ ${esc(sn.name)} (${esc(sn.ip || '獨立')}) <span class="badge badge-purple">獨立單機 / ${snRun} VM</span>
+        </button>`;
+      }
+      html += `<button class="scope-btn ${CURRENT_SCOPE === 'all' ? 'active' : ''}" onclick="setScope('all')">
+        📊 全部環境總覽 <span class="badge badge-muted">${(rawSnap.nodes || []).length} 台</span>
+      </button>`;
+      bar.innerHTML = html;
+      bar.classList.add("visible");
+    }
+
+    // ── 主渲染 ──
+    function renderAll(data) {
+      STATE = data;
+      const rawSnap = data.snapshot;
+      const logoutBtn = document.getElementById("btnLogout");
+      if (logoutBtn) logoutBtn.style.display = data.web_auth_enabled ? "inline-flex" : "none";
+
+      // 1. 跨系統統一導覽列（自動補齊 vSphere :8083，並依當前主機 IP 轉換）
+      const nav = document.getElementById("portalNav");
+      const links = [...(data.portal_links || [])];
+      if (!links.some(l => l.id === "vsphere")) {
+        links.push({ id: "vsphere", label: "VMware vSphere 6.5", url: "http://127.0.0.1:8083", icon: "layers" });
+      }
+      const curHost = window.location.hostname || "127.0.0.1";
+      nav.innerHTML = `<span class="portal-title">維運戰情室切換：</span>` + links.map(l => {
+        const active = l.id === "proxmox" ? "active" : "";
+        let href = l.url || "#";
+        if (curHost !== "127.0.0.1" && curHost !== "localhost") {
+          href = href.replace("://127.0.0.1:", `://${curHost}:`).replace("://localhost:", `://${curHost}:`);
+        }
+        const target = l.id === "proxmox" ? "" : `target="_blank" rel="noopener"`;
+        return `<a class="portal-link ${active}" href="${esc(href)}" ${target}>${esc(l.label)}</a>`;
+      }).join("");
+
+      if (!rawSnap) return;
+      renderScopeBar(rawSnap);
+      const snap = buildScopedSnapshot(rawSnap, CURRENT_SCOPE);
+      SCOPED_SNAP = snap;
+      const c = snap.cluster;
+      document.getElementById("clusterTitle").textContent = `${c.cluster_name || "Proxmox VE"} 監控戰情室`;
+
+      // Header 徽章
+      const stBadge = document.getElementById("statusBadge");
+      if (data.demo_mode) {
+        stBadge.className = "badge badge-purple";
+        stBadge.textContent = "離線模擬 Demo";
+      } else if (snap.collector_status === "ok") {
+        stBadge.className = "badge badge-ok";
+        stBadge.textContent = "PVE API 正常";
+      } else {
+        stBadge.className = "badge badge-err";
+        stBadge.textContent = `採集異常 (${snap.collector_status})`;
+      }
+
+      const qBadge = document.getElementById("quorumBadge");
+      qBadge.className = c.quorate ? (c.is_two_node_risk ? "badge badge-warn" : "badge badge-ok") : "badge badge-err";
+      qBadge.textContent = c.quorate ? (c.is_two_node_risk ? `Quorum OK (雙節點無容錯)` : `Quorum 正常`) : `Quorum 失聯!`;
+
+      const pbsBadge = document.getElementById("pbsBadge");
+      pbsBadge.className = snap.pbs_enabled ? (snap.pbs_status === "error" ? "badge badge-err" : "badge badge-ok") : "badge badge-muted";
+      pbsBadge.textContent = snap.pbs_enabled ? `PBS: ${snap.pbs_status}` : "PBS: 未啟用";
+
+      const sshAny = snap.nodes.some(n => n.ssh_collected);
+      const sshBadge = document.getElementById("sshBadge");
+      sshBadge.className = sshAny ? "badge badge-info" : "badge badge-muted";
+      sshBadge.textContent = sshAny ? "SSH 儲存深層採集: 啟用" : "SSH 深層採集: 關閉";
+
+      document.getElementById("metaBar").innerHTML = `
+        <span>最後採集：<b>${esc(fmtTime(snap.collected_at))}</b></span>
+        <span>作用端點：<span class="mono">${esc(snap.active_endpoint || "-")}</span></span>
+        <span>HA Manager：<b>${esc(c.ha_manager_status || "未啟用/無資料")}</b></span>
+        <span>節點規模：<b>${c.nodes_online} / ${c.nodes_total}</b>（目標 ${c.expected_nodes} 台）</span>
+      `;
+
+      // 2. 重點告警橫幅（最多 4 則未靜音之嚴重/警告）
+      const activeAlerts = (snap.alerts || []).filter(a => !a.muted);
+      const bannerAlerts = activeAlerts.filter(a => a.severity === "critical" || a.severity === "warning");
+      const critCnt = activeAlerts.filter(a => a.severity === "critical").length;
+      const warnCnt = activeAlerts.filter(a => a.severity === "warning").length;
+      document.getElementById("topAlertStack").innerHTML = bannerAlerts.slice(0, 4).map(a => `
+        <div class="alert-item alert-${a.severity === "critical" ? "critical" : "warning"}">
+          <div>
+            <div>${sevBadge(a.severity)} <b>${esc(a.title)}</b> — ${esc(a.message)}</div>
+            ${a.recommendation ? `<div class="alert-rec">💡 建議處置：${esc(a.recommendation)}</div>` : ""}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" onclick="muteAlert('${esc(a.alert_key)}', 24)">靜音 24h</button>
+          </div>
+        </div>
+      `).join("");
+
+      // 3. 6 張核心 KPI
+      const maxIowait = Math.max(0, ...snap.nodes.map(n => n.iowait_pct || 0));
+      const degradedMp = (snap.multipath_luns || []).filter(m => m.status !== "healthy").length;
+      const avgNfsMs = snap.nfs_mounts && snap.nfs_mounts.length
+        ? (snap.nfs_mounts.reduce((acc, x) => acc + x.latency_ms, 0) / snap.nfs_mounts.length).toFixed(1) + " ms"
+        : "-";
+      const runCov = (snap.backup_coverage || []).filter(b => b.vm_status === "running");
+      const okCov = runCov.filter(b => b.rpo_status === "ok").length;
+      const pbsDedup = snap.pbs_datastores && snap.pbs_datastores[0] && snap.pbs_datastores[0].dedup_ratio
+        ? `${snap.pbs_datastores[0].dedup_ratio}x` : "-";
+      const oldSnapCnt = snap.vms.reduce((acc, v) => acc + (v.snapshots || []).filter(s => s.age_days >= 7).length, 0);
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label"><span>Cluster 節點 / Quorum</span><span>目標 ${c.expected_nodes} 台</span></div>
+          <div class="kpi-value">${c.nodes_online} / ${c.nodes_total} <span style="font-size:15px;color:${c.quorate ? '#4ade80' : '#f87171'}">${c.quorate ? 'Quorate' : 'NO QUORUM'}</span></div>
+          <div class="kpi-sub">${c.is_two_node_risk ? '⚠️ 雙節點暫無 N-1 Quorum 容錯，待第 3 台加入' : '✅ 具備多節點仲裁保護'}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>CPU 與磁碟 I/O Wait 雷達</span><span>${c.total_cpu_cores} Cores</span></div>
+          <div class="kpi-value">${c.used_cpu_pct.toFixed(1)}% <span style="font-size:15px;color:${maxIowait >= 12 ? '#facc15' : '#4ade80'}">IOwait ${maxIowait.toFixed(1)}%</span></div>
+          <div class="kpi-sub">vCPU 超配比 <b>${c.vcpu_overcommit_ratio}x</b>（已配 ${c.allocated_vcpus} vCPU）</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>實體記憶體與超配比</span><span>${fmtBytes(c.total_ram_bytes)}</span></div>
+          <div class="kpi-value">${c.used_ram_pct.toFixed(1)}% <span style="font-size:14px;color:var(--muted)">(${fmtBytes(c.used_ram_bytes)})</span></div>
+          <div class="kpi-sub">RAM 分配超配比 <b>${c.ram_overcommit_ratio}x</b>（已配 ${fmtBytes(c.allocated_ram_bytes)}）</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>VM / LXC 與儲存健康</span><span>NFS 延遲 ${avgNfsMs}</span></div>
+          <div class="kpi-value">${c.vms_running + c.lxc_running} <span style="font-size:14px;color:var(--muted)">/ ${c.vms_total + c.lxc_total} 運行中</span></div>
+          <div class="kpi-sub">iSCSI Multipath：${degradedMp > 0 ? `<span class="text-warn"><b>${degradedMp} 個 LUN 路徑降級</b></span>` : '<span class="text-ok">全部路徑健康</span>'}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>PBS 備份 RPO 覆蓋率</span><span>Dedup ${pbsDedup}</span></div>
+          <div class="kpi-value">${okCov} / ${runCov.length} <span style="font-size:14px;color:${okCov === runCov.length ? '#4ade80' : '#facc15'}">達標</span></div>
+          <div class="kpi-sub">${runCov.length - okCov > 0 ? `⚠️ ${runCov.length - okCov} 台執行中 VM 逾時或未納入備份` : '✅ 全數運行中 VM RPO 達標'}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>活躍告警 / 遺忘快照</span><span>Teams ${data.teams_config.enabled ? 'ON' : 'OFF'}</span></div>
+          <div class="kpi-value"><span class="text-err">${critCnt} 嚴重</span> / <span class="text-warn">${warnCnt} 警告</span></div>
+          <div class="kpi-sub">超過 7 天遺忘快照：<b>${oldSnapCnt}</b> 個</div>
+        </div>
+      `;
+
+      // 4. Tab 1 趨勢與 Top 5
+      const trend = data.cluster_trend || [];
+      renderSvgLineChart("chartClusterCpu", trend, [
+        { color: "#38bdf8", get: p => p.used_cpu_pct },
+        { color: "#ef4444", get: p => p.avg_iowait_pct },
+        { color: "#a855f7", get: p => p.used_ram_pct },
+      ], "%", 100);
+      renderSvgLineChart("chartClusterIo", trend, [
+        { color: "#f97316", get: p => (p.disk_write_bps || 0) / 1048576 },
+        { color: "#22c55e", get: p => (p.disk_read_bps || 0) / 1048576 },
+        { color: "#38bdf8", get: p => ((p.net_in_bps || 0) + (p.net_out_bps || 0)) / 1048576 },
+      ], " MB/s", null);
+
+      const runningVms = (snap.vms || []).filter(v => !v.template && v.status === "running");
+      renderTopList("topCpuList", [...runningVms].sort((a,b) => b.cpu_usage_pct - a.cpu_usage_pct).slice(0,5),
+        v => `${v.cpu_usage_pct.toFixed(1)}%`, v => v.cpu_usage_pct);
+      renderTopList("topDiskList", [...runningVms].sort((a,b) => b.disk_write_bps - a.disk_write_bps).slice(0,5),
+        v => `W ${fmtMBs(v.disk_write_bps)} / R ${fmtMBs(v.disk_read_bps)}`, v => Math.min(100, (v.disk_write_bps / 1048576) / 1.5));
+      renderTopList("topNetList", [...runningVms].sort((a,b) => (b.net_in_bps+b.net_out_bps) - (a.net_in_bps+a.net_out_bps)).slice(0,5),
+        v => `${fmtMBs(v.net_in_bps + v.net_out_bps)} MB/s`, v => Math.min(100, ((v.net_in_bps+v.net_out_bps) / 1048576) * 2));
+
+      // 5. Tab 2 節點、N-1 容災、就緒度
+      renderNodesTab(snap);
+      // 6. Tab 3 VM 表格
+      populateNodeFilter(snap.nodes);
+      renderVmTable();
+      // 7. Tab 4 儲存
+      renderStorageTab(snap);
+      // 8. Tab 5 PBS 與備份 RPO
+      renderBackupTab(snap);
+      // 9. Tab 6 告警與 Teams（使用目前環境過濾後的告警）
+      renderAlertsTab({ ...data, snapshot: snap });
+      // 10. Tab 7 任務
+      renderTasksTab(snap);
+    }
+
+    function renderTopList(containerId, list, valueFn, pctFn) {
+      const el = document.getElementById(containerId);
+      if (!list.length) { el.innerHTML = `<div class="empty">無運行中 VM</div>`; return; }
+      el.innerHTML = list.map(v => `
+        <div style="margin-bottom:10px;cursor:pointer;" onclick="openVmDrawer('${esc(v.node)}', ${v.vmid})">
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span><b>${v.vmid}</b> ${esc(v.name)} <span class="text-muted">(${esc(v.node)})</span></span>
+            <span class="mono">${esc(valueFn(v))}</span>
+          </div>
+          ${renderBar(pctFn(v), 70, 90)}
+        </div>
+      `).join("");
+    }
+
+    function renderNodesTab(snap) {
+      document.getElementById("nodesGrid").innerHTML = (snap.nodes || []).map(n => `
+        <div class="node-card" style="cursor:pointer;" onclick="openNodeDrawer('${esc(n.name)}')">
+          <div class="card-header" style="margin-bottom:6px;">
+            <div>
+              <b style="font-size:15px;">${esc(n.name)}</b>
+              ${n.is_standalone ? '<span class="badge badge-purple" style="margin-left:6px;">獨立單機</span>' : '<span class="badge badge-info" style="margin-left:6px;">Cluster</span>'}
+              <span class="mono text-muted" style="margin-left:6px;">${esc(n.ip)}</span>
+              ${n.note ? `<div class="text-muted" style="font-size:12px;">${esc(n.note)}</div>` : ""}
+            </div>
+            <span class="badge ${n.status === 'online' ? 'badge-ok' : 'badge-err'}">${esc(n.status)}</span>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-k">CPU / iowait</div>
+              <div class="kv-v">${n.cpu_usage_pct.toFixed(1)}% / <span class="${n.iowait_pct >= 12 ? 'text-warn' : 'text-ok'}">${n.iowait_pct.toFixed(1)}%</span></div>
+              ${renderBar(n.cpu_usage_pct, 80, 92)}
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">記憶體 (${fmtBytes(n.mem_used_bytes)} / ${fmtBytes(n.mem_total_bytes)})</div>
+              <div class="kv-v">${n.mem_usage_pct.toFixed(1)}% <span class="text-muted" style="font-weight:400;">Swap ${n.swap_usage_pct.toFixed(1)}%</span></div>
+              ${renderBar(n.mem_usage_pct, 85, 94)}
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">Load (1/5/15m) &amp; Uptime</div>
+              <div class="kv-v">${n.load_1m} / ${n.load_5m} / ${n.load_15m} ｜ ${fmtUptime(n.uptime_seconds)}</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">憑證到期 / NTP / OOM(24h)</div>
+              <div class="kv-v">
+                <span class="${n.cert_days_remaining !== null && n.cert_days_remaining <= 30 ? 'text-warn' : ''}">${n.cert_days_remaining !== null ? n.cert_days_remaining + '天' : '-'}</span>
+                ｜ ${n.ntp_synced === null ? 'NTP -' : (n.ntp_synced ? `NTP ${(Math.abs(n.ntp_offset_seconds||0)*1000).toFixed(0)}ms` : '<span class="text-err">NTP異常</span>')}
+                ｜ OOM <span class="${n.oom_kills_24h > 0 ? 'text-err' : 'text-ok'}">${n.oom_kills_24h}</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-muted" style="font-size:11.5px;margin-top:8px;">
+            ${esc(n.pve_version)} ｜ ${esc(n.kernel_version)} ｜ VM ${n.vm_running} 運行 / LXC ${n.lxc_running} 運行 ｜ Corosync Links: ${(n.corosync_links||[]).length || '-'}
+          </div>
+        </div>
+      `).join("");
+
+      const sims = snap.failover_simulation || [];
+      document.getElementById("failoverTable").innerHTML = sims.length ? `
+        <table>
+          <thead><tr><th>假設斷電節點</th><th>影響 VM</th><th>接手後 RAM%</th><th>接手後 vCPU</th><th>評估結果</th></tr></thead>
+          <tbody>${sims.map(s => `
+            <tr>
+              <td><b>${esc(s.failed_node)}</b></td>
+              <td>${s.affected_vm_count} 台 (${fmtBytes(s.migrating_ram_bytes)})</td>
+              <td><b>${s.post_ram_pct}%</b>${renderBar(s.post_ram_pct, 85, 95)}</td>
+              <td>${s.post_vcpu_ratio}x</td>
+              <td>${sevBadge(s.status)} <span style="font-size:12px;">${esc(s.summary)}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無足夠節點資料</div>`;
+
+      const checks = snap.cluster_readiness || [];
+      document.getElementById("readinessTable").innerHTML = `
+        <table>
+          <thead><tr><th>檢核項目</th><th>狀態</th><th>說明</th></tr></thead>
+          <tbody>${checks.map(ch => `
+            <tr>
+              <td><b>${esc(ch.item)}</b></td>
+              <td>${sevBadge(ch.status)}</td>
+              <td style="font-size:12.5px;">${esc(ch.detail)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    function populateNodeFilter(nodes) {
+      const sel = document.getElementById("vmNodeFilter");
+      const cur = sel.value;
+      const opts = [`<option value="">全部節點</option>`].concat(
+        (nodes || []).map(n => `<option value="${esc(n.name)}">${esc(n.name)}</option>`)
+      );
+      sel.innerHTML = opts.join("");
+      sel.value = cur;
+    }
+
+    function renderVmTable() {
+      const snap = SCOPED_SNAP || (STATE && STATE.snapshot);
+      if (!snap) return;
+      const q = (document.getElementById("vmSearch").value || "").trim().toLowerCase();
+      const nf = document.getElementById("vmNodeFilter").value;
+      const rf = document.getElementById("vmRiskFilter").value;
+
+      let vms = (snap.vms || []).filter(v => !v.template);
+      if (q) {
+        vms = vms.filter(v =>
+          String(v.vmid).includes(q) ||
+          v.name.toLowerCase().includes(q) ||
+          (v.ip_addresses || []).join(",").includes(q)
+        );
+      }
+      if (nf) vms = vms.filter(v => v.node === nf);
+      if (rf === "warn") vms = vms.filter(v => (v.config_warnings || []).length > 0 || (v.snapshots || []).some(s => s.age_days >= 7));
+      if (rf === "critical") vms = vms.filter(v => v.is_critical);
+
+      document.getElementById("vmTableWrap").innerHTML = vms.length ? `
+        <table>
+          <thead>
+            <tr>
+              <th>VMID / 名稱</th><th>節點</th><th>狀態 / HA</th><th>CPU%</th><th>記憶體</th>
+              <th>Disk R/W (MB/s)</th><th>Net In/Out (MB/s)</th><th>IP / Guest Agent</th><th>快照</th><th>設定體檢警示</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${vms.map(v => `
+              <tr class="clickable" onclick="openVmDrawer('${esc(v.node)}', ${v.vmid})">
+                <td>
+                  <b>${v.vmid}</b> ${esc(v.name)}
+                  ${v.is_critical ? '<span class="badge badge-purple" style="margin-left:4px;">關鍵</span>' : ''}
+                  <div class="text-muted" style="font-size:11px;">${esc(v.vm_type.toUpperCase())} ｜ ${v.cpus} vCPU ｜ ${esc(v.cpu_type || '-')}</div>
+                </td>
+                <td>${esc(v.node)}${v.is_standalone ? ' <div><span class="badge badge-purple" style="font-size:10.5px;">獨立單機</span></div>' : ''}</td>
+                <td>
+                  <span class="badge ${v.status === 'running' ? 'badge-ok' : 'badge-muted'}">${esc(v.status)}</span>
+                  ${v.ha_state ? `<span class="badge badge-info">HA:${esc(v.ha_state)}</span>` : ''}
+                </td>
+                <td><b>${v.cpu_usage_pct.toFixed(1)}%</b>${renderBar(v.cpu_usage_pct, 75, 90)}</td>
+                <td>
+                  <b>${v.mem_usage_pct > 100 ? '100.0%' : v.mem_usage_pct.toFixed(1) + '%'}</b>${v.mem_usage_pct > 100 ? `<span class="text-muted" style="font-size:10.5px;"> (+overhead)</span>` : ''}
+                  <div class="text-muted" style="font-size:11px;">${fmtBytes(v.mem_used_bytes)} / ${fmtBytes(v.mem_max_bytes)}</div>
+                </td>
+                <td class="mono">${fmtMBs(v.disk_read_bps)} / <b>${fmtMBs(v.disk_write_bps)}</b></td>
+                <td class="mono">${fmtMBs(v.net_in_bps)} / ${fmtMBs(v.net_out_bps)}</td>
+                <td>
+                  <div class="mono">${esc((v.ip_addresses || []).join(", ") || "-")}</div>
+                  <div style="font-size:11px;" class="${v.agent_running ? 'text-ok' : (v.vm_type==='lxc' ? 'text-muted' : 'text-warn')}">
+                    ${v.vm_type === 'lxc' ? 'LXC' : (v.agent_running ? 'Agent OK' : (v.agent_enabled ? 'Agent 無回應' : '未啟用 Agent'))}
+                  </div>
+                </td>
+                <td>${(v.snapshots||[]).length ? `<span class="badge ${(v.snapshots||[]).some(s=>s.age_days>=7)?'badge-warn':'badge-info'}">${v.snapshots.length}</span>` : '0'}</td>
+                <td style="max-width:260px;font-size:12px;">
+                  ${(v.config_warnings||[]).length ? `<span class="text-warn">⚠️ ${esc(v.config_warnings[0])}${v.config_warnings.length > 1 ? ` (+${v.config_warnings.length-1})` : ''}</span>` : '<span class="text-ok">✅ 正常</span>'}
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>` : `<div class="empty">找不到符合條件的 VM</div>`;
+    }
+
+    function renderStorageTab(snap) {
+      const showAll = document.getElementById("showAllStorages") && document.getElementById("showAllStorages").checked;
+      const rawRows = snap.storages || [];
+      // 將共享儲存跨節點合併為 1 列（若任一節點離線則立刻標示異常）
+      const grouped = [];
+      const sharedMap = new Map();
+      for (const s of rawRows) {
+        if (!showAll && (s.storage_type === "esxi" || (s.storage_type === "iscsi" && s.total_bytes === 0))) {
+          continue;
+        }
+        if (s.shared) {
+          if (!sharedMap.has(s.storage)) {
+            const entry = {
+              ...s,
+              nodes: [s.node],
+              downNodes: s.active ? [] : [s.node],
+              latencies: (s.nfs_latency_ms !== null && s.nfs_latency_ms !== undefined) ? [s.nfs_latency_ms] : [],
+            };
+            sharedMap.set(s.storage, entry);
+            grouped.push(entry);
+          } else {
+            const entry = sharedMap.get(s.storage);
+            if (!entry.nodes.includes(s.node)) entry.nodes.push(s.node);
+            if (!s.active && !entry.downNodes.includes(s.node)) entry.downNodes.push(s.node);
+            if (s.nfs_latency_ms !== null && s.nfs_latency_ms !== undefined) entry.latencies.push(s.nfs_latency_ms);
+            if (s.usage_pct > entry.usage_pct) {
+              entry.usage_pct = s.usage_pct;
+              entry.used_bytes = s.used_bytes;
+              entry.total_bytes = s.total_bytes;
+            }
+          }
+        } else {
+          grouped.push({
+            ...s,
+            nodes: [s.node],
+            downNodes: s.active ? [] : [s.node],
+            latencies: (s.nfs_latency_ms !== null && s.nfs_latency_ms !== undefined) ? [s.nfs_latency_ms] : [],
+          });
+        }
+      }
+      grouped.sort((a, b) => Number(b.shared) - Number(a.shared) || b.usage_pct - a.usage_pct);
+
+      document.getElementById("storageTableWrap").innerHTML = grouped.length ? `
+        <table>
+          <thead><tr><th>儲存名稱</th><th>掛載節點</th><th>類型</th><th>狀態</th><th>使用量 / 總容量</th><th>使用率</th><th>預計寫滿</th><th>NFS 延遲</th></tr></thead>
+          <tbody>${grouped.map(s => {
+            const allOk = s.downNodes.length === 0;
+            const latStr = s.latencies.length
+              ? (s.latencies.reduce((x, y) => x + y, 0) / s.latencies.length).toFixed(1) + " ms"
+              : "-";
+            const nodeLabel = s.shared ? `全部 (${s.nodes.join(", ")})` : s.nodes[0];
+            return `
+            <tr>
+              <td><b>${esc(s.storage)}</b> ${s.shared ? '<span class="badge badge-info">Shared</span>' : '<span class="badge badge-muted">Local</span>'}</td>
+              <td style="font-size:12px;">${esc(nodeLabel)}</td>
+              <td class="mono">${esc(s.storage_type)}</td>
+              <td>${allOk ? '<span class="badge badge-ok">available</span>' : `<span class="badge badge-err">離線: ${esc(s.downNodes.join(","))}</span>`}</td>
+              <td class="mono">${s.total_bytes > 0 ? `${fmtBytes(s.used_bytes)} / ${fmtBytes(s.total_bytes)}` : '<span class="text-muted">Raw / 匯入來源</span>'}</td>
+              <td>${s.total_bytes > 0 ? `<b>${s.usage_pct.toFixed(1)}%</b>${renderBar(s.usage_pct, 80, 90)}` : '<span class="text-muted">-</span>'}</td>
+              <td>${s.days_to_full_90 !== null && s.days_to_full_90 !== undefined ? `<span class="${s.days_to_full_90 <= 14 ? 'text-err' : (s.days_to_full_90 <= 45 ? 'text-warn' : 'text-ok')}">約 ${s.days_to_full_90} 天</span>` : '<span class="text-muted">穩定/樣本累積中</span>'}</td>
+              <td class="mono">${latStr}</td>
+            </tr>`;
+          }).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無儲存資料</div>`;
+
+      const mps = snap.multipath_luns || [];
+      document.getElementById("multipathTableWrap").innerHTML = mps.length ? `
+        <table>
+          <thead><tr><th>節點</th><th>LUN 別名 / 廠牌</th><th>容量</th><th>可用 / 總路徑</th><th>狀態</th><th>各路徑明細</th></tr></thead>
+          <tbody>${mps.map(m => `
+            <tr>
+              <td><b>${esc(m.node)}</b></td>
+              <td><b>${esc(m.alias)}</b><div class="mono text-muted" style="font-size:11px;">${esc(m.vendor_product)}</div></td>
+              <td>${esc(m.size_str || '-')}</td>
+              <td><b>${m.active_paths} / ${m.total_paths}</b> ${m.failed_paths > 0 ? `<span class="text-err">(${m.failed_paths} 異常)</span>` : ''}</td>
+              <td>${sevBadge(m.status)}</td>
+              <td style="font-size:11.5px;">${(m.paths||[]).map(p =>
+                `<span class="badge ${p.healthy ? 'badge-ok' : 'badge-err'}" style="margin:2px;">${esc(p.device)}:${esc(p.chk_state)}</span>`
+              ).join("")}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">尚未取得 Multipath 資料（啟用 SSH 唯讀採集後顯示）</div>`;
+
+      const sess = snap.iscsi_sessions || [];
+      document.getElementById("iscsiSessionWrap").innerHTML = sess.length ? `
+        <table>
+          <thead><tr><th>節點</th><th>Target Portal IP</th><th>Target IQN</th><th>狀態</th></tr></thead>
+          <tbody>${sess.map(s => `<tr><td>${esc(s.node)}</td><td class="mono">${esc(s.portal)}</td><td class="mono" style="font-size:11.5px;">${esc(s.target_iqn)}</td><td><span class="badge badge-ok">${esc(s.state)}</span></td></tr>`).join("")}</tbody>
+        </table>` : `<div class="empty">無 iSCSI Session 資料</div>`;
+
+      const thins = snap.lvm_thin_pools || [];
+      document.getElementById("lvmThinWrap").innerHTML = thins.length ? `
+        <table>
+          <thead><tr><th>節點</th><th>VG / Thin Pool</th><th>Data %</th><th>Metadata % (關鍵!)</th></tr></thead>
+          <tbody>${thins.map(p => `
+            <tr>
+              <td>${esc(p.node)}</td>
+              <td class="mono">${esc(p.vg_name)}/${esc(p.lv_name)}</td>
+              <td>${p.data_pct.toFixed(1)}%${renderBar(p.data_pct, 80, 90)}</td>
+              <td><b class="${p.metadata_pct >= 70 ? 'text-warn' : ''}">${p.metadata_pct.toFixed(1)}%</b>${renderBar(p.metadata_pct, 70, 85)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無 LVM-Thin Pool 資料</div>`;
+
+      const nfss = snap.nfs_mounts || [];
+      document.getElementById("nfsTableWrap").innerHTML = nfss.length ? `
+        <table>
+          <thead><tr><th>節點</th><th>掛載點 / 來源</th><th>回應狀態</th><th>延遲 (ms)</th></tr></thead>
+          <tbody>${nfss.map(n => `
+            <tr>
+              <td>${esc(n.node)}</td>
+              <td><div class="mono">${esc(n.mountpoint)}</div><div class="text-muted mono" style="font-size:11px;">${esc(n.source)}</div></td>
+              <td>${n.responsive ? '<span class="badge badge-ok">OK</span>' : `<span class="badge badge-err">${esc(n.error || 'FAIL')}</span>`}</td>
+              <td class="mono ${n.latency_ms >= 150 ? 'text-warn' : 'text-ok'}"><b>${n.latency_ms} ms</b></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無 NFS 探測資料</div>`;
+
+      const disks = snap.disks || [];
+      document.getElementById("disksTableWrap").innerHTML = disks.length ? `
+        <table>
+          <thead><tr><th>節點</th><th>裝置</th><th>型號 / 序號</th><th>類型</th><th>容量</th><th>用途</th><th>SMART</th><th>SSD 磨損度</th></tr></thead>
+          <tbody>${disks.map(d => {
+            const isHwRaid = /PERC|MEGARAID|SMARTARRAY|LOGICAL|RAID/i.test(d.model || "");
+            const hUp = (d.health || "UNKNOWN").toUpperCase();
+            const smartBadge = ['PASSED','OK'].includes(hUp)
+              ? `<span class="badge badge-ok">${esc(d.health)}</span>`
+              : (['UNKNOWN',''].includes(hUp)
+                  ? `<span class="badge badge-muted">${isHwRaid ? '硬體RAID (請看iDRAC)' : 'UNKNOWN'}</span>`
+                  : `<span class="badge badge-err">${esc(d.health)}</span>`);
+            return `
+            <tr>
+              <td>${esc(d.node)}</td>
+              <td class="mono">${esc(d.devpath)}</td>
+              <td><b>${esc(d.model)}</b><div class="mono text-muted" style="font-size:11px;">${esc(d.serial)}</div></td>
+              <td>${isHwRaid && (!d.disk_type || d.disk_type === 'unknown') ? 'hw-raid' : esc(d.disk_type)}</td>
+              <td class="mono">${fmtBytes(d.size_bytes)}</td>
+              <td>${esc(d.used_by || '-')}</td>
+              <td>${smartBadge}</td>
+              <td>${d.wearout_pct !== null && d.wearout_pct !== undefined ? `<b>${d.wearout_pct.toFixed(0)}%</b>${renderBar(d.wearout_pct, 80, 90)}` : '-'}</td>
+            </tr>`;
+          }).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無磁碟 SMART 資料</div>`;
+    }
+
+    function renderBackupTab(snap) {
+      const dss = snap.pbs_datastores || [];
+      document.getElementById("pbsCards").innerHTML = dss.length ? dss.map(ds => `
+        <div class="node-card">
+          <div class="card-header" style="margin-bottom:6px;">
+            <b>PBS Datastore: ${esc(ds.name)}</b>
+            <span class="badge ${ds.verify_failed_count > 0 ? 'badge-err' : 'badge-ok'}">Verify 失敗: ${ds.verify_failed_count}</span>
+          </div>
+          <div>使用率 <b>${ds.usage_pct.toFixed(1)}%</b>（${fmtBytes(ds.used_bytes)} / ${fmtBytes(ds.total_bytes)}）</div>
+          ${renderBar(ds.usage_pct, 80, 90)}
+          <div class="kv-grid">
+            <div class="kv-item"><div class="kv-k">重複資料刪除比 (Dedup)</div><div class="kv-v text-ok">${ds.dedup_ratio ? ds.dedup_ratio + 'x' : '-'}</div></div>
+            <div class="kv-item"><div class="kv-k">快照數 / 預計寫滿</div><div class="kv-v">${ds.snapshot_count} 筆 / ${ds.days_to_full_90 ? ds.days_to_full_90 + '天' : '穩定'}</div></div>
+            <div class="kv-item"><div class="kv-k">上次 GC 回收</div><div class="kv-v">${fmtBytes(ds.gc_removed_bytes)} (${esc(ds.gc_last_status || '-')})</div></div>
+            <div class="kv-item"><div class="kv-k">Verify 通過</div><div class="kv-v">${ds.verify_ok_count} 筆</div></div>
+          </div>
+        </div>
+      `).join("") : `<div class="empty">尚未啟用或未偵測到 PBS Datastore</div>`;
+
+      const cov = snap.backup_coverage || [];
+      document.getElementById("backupCoverageWrap").innerHTML = cov.length ? `
+        <table>
+          <thead><tr><th>VMID / 名稱</th><th>節點</th><th>來源 / Datastore</th><th>最後備份時間</th><th>距今 (RPO)</th><th>備份大小</th><th>Verify</th><th>RPO 狀態</th></tr></thead>
+          <tbody>${cov.map(b => `
+            <tr>
+              <td><b>${b.vmid}</b> ${esc(b.vm_name)} ${b.is_critical ? '<span class="badge badge-purple">關鍵</span>' : ''}</td>
+              <td>${esc(b.node)}</td>
+              <td class="mono">${esc(b.source)}${b.datastore ? ' / ' + esc(b.datastore) : ''}</td>
+              <td>${esc(fmtTime(b.last_backup_at))}</td>
+              <td><b>${b.age_hours !== null && b.age_hours !== undefined ? b.age_hours + ' 小時' : '無紀錄'}</b></td>
+              <td class="mono">${b.backup_size_bytes ? fmtBytes(b.backup_size_bytes) : '-'}</td>
+              <td><span class="badge ${b.verify_state === 'ok' ? 'badge-ok' : (b.verify_state === 'failed' ? 'badge-err' : 'badge-muted')}">${esc(b.verify_state)}</span></td>
+              <td>${sevBadge(b.rpo_status === 'missing' ? 'critical' : b.rpo_status)} <span style="font-size:12px;">${esc(b.note)}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無 VM 資料</div>`;
+
+      const orphans = snap.pbs_orphan_backups || [];
+      document.getElementById("pbsOrphansWrap").innerHTML = orphans.length ? `
+        <table>
+          <thead><tr><th>Datastore</th><th>VMID / 備註</th><th>快照數</th><th>0-Byte 殘缺數</th><th>單筆最大容量</th><th>最新時間</th><th>稽核說明</th></tr></thead>
+          <tbody>${orphans.map(o => `
+            <tr>
+              <td class="mono">${esc(o.datastore)}</td>
+              <td><b>${esc(o.backup_id)}</b> ${esc(o.comment || '')}</td>
+              <td>${o.snapshot_count} 筆</td>
+              <td>${o.zero_size_count > 0 ? `<span class="badge badge-warn">${o.zero_size_count} 筆</span>` : '0'}</td>
+              <td class="mono">${o.max_size_bytes ? fmtBytes(o.max_size_bytes) : '0 B'}</td>
+              <td>${esc(fmtTime(o.latest_at))}</td>
+              <td><span class="badge badge-warn">${esc(o.issue)}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">✅ 沒有偵測到孤兒備份或 0-Byte 異常快照</div>`;
+
+      const allSnaps = [];
+      for (const v of (snap.vms || [])) {
+        for (const s of (v.snapshots || [])) allSnaps.push(s);
+      }
+      allSnaps.sort((a,b) => b.age_days - a.age_days);
+      document.getElementById("snapshotsWrap").innerHTML = allSnaps.length ? `
+        <table>
+          <thead><tr><th>VMID / 名稱</th><th>節點</th><th>快照名稱</th><th>建立時間 (UTC)</th><th>留存天數</th><th>含記憶體狀態</th><th>備註</th></tr></thead>
+          <tbody>${allSnaps.map(s => `
+            <tr>
+              <td><b>${s.vmid}</b> ${esc(s.vm_name)}</td>
+              <td>${esc(s.node)}</td>
+              <td class="mono">${esc(s.name)}</td>
+              <td>${esc(s.created_at)}</td>
+              <td><span class="badge ${s.age_days >= 7 ? 'badge-warn' : 'badge-ok'}">${s.age_days} 天</span></td>
+              <td>${s.vmstate ? '是 (RAM)' : '否'}</td>
+              <td style="font-size:12px;">${esc(s.description || '-')}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">✅ 沒有任何殘留快照</div>`;
+    }
+
+    function renderAlertsTab(data) {
+      const tc = data.teams_config || {};
+      const tb = document.getElementById("teamsStatusBadge");
+      tb.className = tc.enabled && tc.configured ? "badge badge-ok" : (tc.configured ? "badge badge-warn" : "badge badge-muted");
+      tb.textContent = tc.enabled && tc.configured
+        ? `Teams 推播啟用中 (${tc.format} / 冷卻 ${tc.cooldown_minutes}m / >=${tc.min_severity})`
+        : (tc.configured ? "已填 URL 但尚未啟用 (teams.enabled=false)" : "尚未設定 Webhook URL");
+
+      const alerts = (data.snapshot && data.snapshot.alerts) || [];
+      document.getElementById("allAlertsWrap").innerHTML = alerts.length ? `
+        <table>
+          <thead><tr><th>等級</th><th>分類 / 目標</th><th>告警標題與內容</th><th>建議處置</th><th>操作</th></tr></thead>
+          <tbody>${alerts.map(a => `
+            <tr class="${a.muted ? 'muted-row' : ''}">
+              <td>${sevBadge(a.severity)}${a.muted ? '<div><span class="badge badge-muted" style="margin-top:4px;">已靜音</span></div>' : ''}</td>
+              <td><div class="mono">${esc(a.category)}</div><b>${esc(a.target)}</b></td>
+              <td><b>${esc(a.title)}</b><div style="font-size:12px;color:var(--muted);">${esc(a.message)}</div></td>
+              <td style="font-size:12px;">${esc(a.recommendation || '-')}</td>
+              <td style="white-space:nowrap;">
+                ${a.muted
+                  ? `<button class="btn btn-sm" onclick="unmuteAlert('${esc(a.alert_key)}')">取消靜音</button>`
+                  : `<button class="btn btn-sm" onclick="muteAlert('${esc(a.alert_key)}', 24)">靜音 24h</button>
+                     <button class="btn btn-sm" onclick="muteAlert('${esc(a.alert_key)}', 0)">永久靜音</button>`}
+              </td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">✅ 目前無任何異常告警</div>`;
+
+      const hist = data.alert_events || [];
+      document.getElementById("alertHistoryWrap").innerHTML = hist.length ? `
+        <table>
+          <thead><tr><th>時間</th><th>事件</th><th>等級</th><th>目標</th><th>標題</th><th>Teams 推播</th></tr></thead>
+          <tbody>${hist.map(e => `
+            <tr>
+              <td style="white-space:nowrap;font-size:12px;">${esc(fmtTime(e.occurred_at))}</td>
+              <td><span class="badge ${e.event_type === 'resolved' ? 'badge-ok' : 'badge-warn'}">${esc(e.event_type)}</span></td>
+              <td>${sevBadge(e.severity)}</td>
+              <td>${esc(e.target)}</td>
+              <td>${esc(e.title)}</td>
+              <td>${e.teams_sent ? '<span class="badge badge-ok">已推播</span>' : (e.teams_error ? `<span class="text-err" style="font-size:11.5px;">${esc(e.teams_error)}</span>` : '<span class="text-muted">-</span>')}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">尚無告警歷史紀錄</div>`;
+    }
+
+    function renderTasksTab(snap) {
+      const errOnly = document.getElementById("taskErrorOnly").checked;
+      let tasks = snap.tasks || [];
+      if (errOnly) tasks = tasks.filter(t => t.is_error);
+      document.getElementById("tasksWrap").innerHTML = tasks.length ? `
+        <table>
+          <thead><tr><th>開始時間</th><th>節點</th><th>任務類型</th><th>VMID</th><th>執行者</th><th>耗時</th><th>結果狀態</th></tr></thead>
+          <tbody>${tasks.map(t => `
+            <tr>
+              <td style="white-space:nowrap;font-size:12px;">${esc(fmtTime(t.started_at))}</td>
+              <td>${esc(t.node)}</td>
+              <td class="mono">${esc(t.task_type)}</td>
+              <td class="mono">${esc(t.vmid || '-')}</td>
+              <td>${esc(t.user)}</td>
+              <td>${t.duration_seconds}s</td>
+              <td><span class="badge ${t.is_error ? 'badge-err' : 'badge-ok'}">${esc(t.status)}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : `<div class="empty">無符合條件的任務紀錄</div>`;
+    }
+
+    // ── 單台 VM / Node 深度抽屜（以 node+vmid 雙主鍵防跨站同 VMID 串台） ──
+    async function openVmDrawer(nodeName, vmid) {
+      const vm = (STATE.snapshot.vms || []).find(v => v.node === nodeName && v.vmid === vmid)
+        || (STATE.snapshot.vms || []).find(v => v.vmid === vmid);
+      if (!vm) return;
+      const drawer = document.getElementById("detailDrawer");
+      drawer.classList.add("open");
+      document.getElementById("drawerTitle").textContent = `🔍 VM ${vm.vmid} (${vm.name} @ ${vm.node}) 深度體檢與 24h 趨勢`;
+      document.getElementById("drawerBody").innerHTML = `
+        <div class="grid-2">
+          <div>
+            <div class="kv-grid">
+              <div class="kv-item"><div class="kv-k">所在節點 / 類型</div><div class="kv-v">${esc(vm.node)} (${esc(vm.vm_type.toUpperCase())})</div></div>
+              <div class="kv-item"><div class="kv-k">IP 位址 / HA</div><div class="kv-v mono">${esc((vm.ip_addresses||[]).join(", ") || "-")} ｜ ${esc(vm.ha_state || "未啟用 HA")}</div></div>
+              <div class="kv-item"><div class="kv-k">CPU Type / Balloon</div><div class="kv-v mono">${esc(vm.cpu_type || "-")} ｜ Balloon=${vm.balloon_mb === 0 ? "關閉(佳)" : (vm.balloon_mb === -1 ? "預設開啟" : vm.balloon_mb + "MB")}</div></div>
+              <div class="kv-item"><div class="kv-k">開機自啟 / 掛載 ISO</div><div class="kv-v">${vm.onboot ? "是" : "否"} ｜ ${esc(vm.mounted_iso || "無")}</div></div>
+            </div>
+            ${(vm.config_warnings||[]).length ? `<ul class="warn-list">${vm.config_warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : '<div class="text-ok" style="margin-top:10px;">✅ 該 VM 無偵測到設定地雷</div>'}
+          </div>
+          <div>
+            <div class="chart-box" id="chartSingleVm"></div>
+            <div class="chart-legend">
+              <span><span class="legend-dot" style="background:#38bdf8"></span>CPU (%)</span>
+              <span><span class="legend-dot" style="background:#a855f7"></span>RAM (%)</span>
+            </div>
+          </div>
+        </div>
+      `;
+      drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const res = await fetch(`/api/vms/${vmid}/trend?hours=24&node=${encodeURIComponent(vm.node)}`).then(r => r.json());
+      renderSvgLineChart("chartSingleVm", res.points || [], [
+        { color: "#38bdf8", get: p => p.cpu_pct },
+        { color: "#a855f7", get: p => p.ram_pct },
+      ], "%", 100);
+    }
+
+    async function openNodeDrawer(nodeName) {
+      const drawer = document.getElementById("detailDrawer");
+      drawer.classList.add("open");
+      document.getElementById("drawerTitle").textContent = `🖥️ 節點 ${nodeName} 24 小時效能與 I/O Wait 趨勢`;
+      document.getElementById("drawerBody").innerHTML = `
+        <div class="chart-box" id="chartSingleNode"></div>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:#38bdf8"></span>CPU (%)</span>
+          <span><span class="legend-dot" style="background:#ef4444"></span>I/O Wait (%)</span>
+          <span><span class="legend-dot" style="background:#a855f7"></span>RAM (%)</span>
+        </div>
+      `;
+      drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const res = await fetch(`/api/nodes/${encodeURIComponent(nodeName)}/trend?hours=24`).then(r => r.json());
+      renderSvgLineChart("chartSingleNode", res.points || [], [
+        { color: "#38bdf8", get: p => p.cpu_pct },
+        { color: "#ef4444", get: p => p.iowait_pct },
+        { color: "#a855f7", get: p => p.ram_pct },
+      ], "%", 100);
+    }
+
+    function closeDrawer() {
+      document.getElementById("detailDrawer").classList.remove("open");
+    }
+
+    // ── API 互動 ──
+    async function loadOverview() {
+      try {
+        const res = await fetch("/api/overview");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderAll(data);
+      } catch (err) {
+        document.getElementById("metaBar").textContent = `無法取得監控資料：${err.message}`;
+      }
+    }
+
+    async function muteAlert(alertKey, hours) {
+      await fetch("/api/alerts/mute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alert_key: alertKey, duration_hours: hours || null, reason: hours ? `手動靜音 ${hours}h` : "永久靜音" }),
+      });
+      await loadOverview();
+    }
+
+    async function unmuteAlert(alertKey) {
+      await fetch("/api/alerts/unmute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alert_key: alertKey }),
+      });
+      await loadOverview();
+    }
+
+    document.getElementById("btnPollNow").addEventListener("click", async () => {
+      const btn = document.getElementById("btnPollNow");
+      btn.disabled = true;
+      btn.textContent = "採集中...";
+      try {
+        await fetch("/api/poll-now", { method: "POST" });
+        await loadOverview();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "立即採集";
+      }
+    });
+
+    document.getElementById("btnTestTeams").addEventListener("click", async () => {
+      const box = document.getElementById("teamsTestResult");
+      const url = document.getElementById("teamsTestUrl").value.trim();
+      box.innerHTML = `<span class="text-muted">發送測試卡片中...</span>`;
+      const res = await fetch("/api/teams/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ webhook_url: url }),
+      }).then(r => r.json());
+      if (res.ok) {
+        box.innerHTML = `<span class="text-ok">✅ Teams 測試通知發送成功！（格式：${esc(res.format)}）請檢查頻道訊息。</span>`;
+      } else {
+        box.innerHTML = `<span class="text-warn">⚠️ ${esc(res.error)}</span>`;
+      }
+    });
+
+    document.querySelectorAll("#mainTabs .tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#mainTabs .tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    ["vmSearch", "vmNodeFilter", "vmRiskFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderVmTable);
+      document.getElementById(id).addEventListener("change", renderVmTable);
+    });
+    document.getElementById("taskErrorOnly").addEventListener("change", () => SCOPED_SNAP && renderTasksTab(SCOPED_SNAP));
+    document.getElementById("showAllStorages").addEventListener("change", () => SCOPED_SNAP && renderStorageTab(SCOPED_SNAP));
+
+    function resetTimer() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      const ms = Number(document.getElementById("refreshInterval").value);
+      if (ms > 0) refreshTimer = setInterval(loadOverview, ms);
+    }
+    document.getElementById("refreshInterval").addEventListener("change", resetTimer);
+
+    loadOverview();
+    resetTimer();
+  </script>
+</body>
+</html>

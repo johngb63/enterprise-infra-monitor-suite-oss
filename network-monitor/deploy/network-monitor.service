@@ -1,0 +1,21 @@
+[Unit]
+Description=Enterprise Network Switch Monitor (SNMP + ICMP + CDP Topology)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=monitor
+Group=monitor
+WorkingDirectory=/opt/enterprise-infra-monitor-suite/network-monitor
+EnvironmentFile=-/etc/network-monitor.env
+ExecStart=/opt/enterprise-infra-monitor-suite/network-monitor/.venv/bin/python -m app.main --config /opt/enterprise-infra-monitor-suite/network-monitor/config.yaml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/enterprise-infra-monitor-suite/network-monitor/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pyyaml>=6.0.2
+httpx>=0.28.0
+prometheus-client>=0.21.0
+# VMware vSphere / vCenter SOAP API（支援 vSphere 6.5 ~ 8.x 唯讀查詢）
+pyvmomi>=8.0.2.0
+# 用於嚴謹解析 vCenter / ESXi X.509 憑證到期日（選用，未安裝時自動降級使用 stdlib ssl）
+cryptography>=43.0.0
+pytest>=8.3.0

@@ -1,0 +1,39 @@
+app:
+  site_name: "機房實體硬體 (Redfish) 與 Synology NAS 監控中心"
+  host: "127.0.0.1"
+  port: 8084
+  poll_interval_seconds: 180
+  timeout_seconds: 12
+  demo_mode: false
+  web_auth:
+    enabled: true
+    username: "admin"
+    password: "" # 由環境變數 WEB_AUTH_PASSWORD 注入
+
+alerts:
+  nas_volume_warn_pct: 80.0
+  nas_volume_crit_pct: 90.0
+  disk_temp_warn_c: 50
+  disk_temp_crit_c: 58
+
+redfish_hosts:
+  - ip: "192.168.100.41"
+    name: "Host-01 (Fujitsu iRMC)"
+    vendor_hint: "Fujitsu"
+    role: "ESXi"
+    username_env: "IRMC_USERNAME"
+    password_env: "IRMC_PASSWORD"
+  - ip: "192.168.100.43"
+    name: "PVE-01 (Dell iDRAC)"
+    vendor_hint: "Dell"
+    role: "Proxmox VE"
+    username_env: "IDRAC_USERNAME"
+    password_env: "IDRAC_PASSWORD"
+
+synology_hosts:
+  - ip: "192.168.100.101"
+    name: "Synology SA3400D"
+    mode: "snmp"          # 推薦 snmp（100% 唯讀，不需關閉管理帳號 2FA）；亦支援 dsm_api
+    snmp_port: 161
+    snmp_version: "2c"    # 支援 "2c" 或 "3"
+    snmp_community_env: "SYNO_SNMP_COMMUNITY"

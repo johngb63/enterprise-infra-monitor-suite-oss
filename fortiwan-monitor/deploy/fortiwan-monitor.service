@@ -1,0 +1,18 @@
+[Unit]
+Description=FortiWAN (FWN1000B) Realtime Monitor Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/fortiwan-monitor
+# 若 Syslog 監聽 UDP 514 需要 CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/opt/fortiwan-monitor/.venv/bin/python -m app.main --config /opt/fortiwan-monitor/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+# 可改用 EnvironmentFile=/etc/fortiwan-monitor.env 注入 FORTIWAN_SNMP_COMMUNITY 與 WEB_AUTH_PASSWORD
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+# Python / Virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+
+# 機敏設定檔（禁止提交含實機帳密/Community/Token 之設定檔）
+config.yaml
+.env
+.env.*
+*.key
+*.pem
+keys/
+
+# 本機資料庫與執行期檔案
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

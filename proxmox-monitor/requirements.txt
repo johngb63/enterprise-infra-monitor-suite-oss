@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pyyaml>=6.0.2
+httpx>=0.28.0
+prometheus-client>=0.21.0
+# SSH 唯讀輔助採集（iSCSI / Multipath / LVM-Thin Metadata / NFS 延遲 / OOM 偵測）
+paramiko>=3.5.0
+pytest>=8.3.0

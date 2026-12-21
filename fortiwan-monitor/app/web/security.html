@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FortiWAN 資安事件中心（SOC 智慧研判）</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #161f33;
+      --panel-alt: #0f172a;
+      --border: #2c3a54;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    header {
+      background: linear-gradient(90deg, #1b1629 0%, #161f33 65%, #162235 100%);
+      border-bottom: 2px solid rgba(239, 68, 68, 0.45);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-high { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.55); }
+    .badge-medium { background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.5); }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, select, input[type="text"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn {
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: #22304a; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+
+    main { max-width: 1400px; margin: 0 auto; padding: 20px 22px 48px; }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-high { border-color: rgba(239, 68, 68, 0.5); }
+    .kpi-medium { border-color: rgba(234, 179, 8, 0.45); }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .kpi-value { font-size: 28px; font-weight: 700; color: #f8fafc; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .filter-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .finding-list { display: flex; flex-direction: column; gap: 14px; }
+    .finding {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .finding.sev-high { border-left-color: var(--red); }
+    .finding.sev-medium { border-left-color: var(--yellow); }
+    .finding.sev-blocked { border-left-color: var(--green); }
+    .quick-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .qtab {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .qtab.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: #f8fafc;
+      border-color: var(--accent);
+    }
+
+    .finding-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .finding-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .finding-title { margin: 0; font-size: 15.5px; font-weight: 700; color: #f8fafc; }
+    .finding-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px 16px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .finding-meta span { color: var(--muted); }
+    .finding-meta strong { color: #f1f5f9; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+    .reason-box { margin: 8px 0; color: #e2e8f0; }
+    .advice-box {
+      margin: 8px 0 10px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.09);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+      font-size: 13px;
+    }
+
+    details {
+      margin-top: 8px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 12px;
+    }
+    summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); }
+    .empty-state {
+      background: var(--panel);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 10px;
+      padding: 36px;
+      text-align: center;
+      color: #86efac;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🛡️ FortiWAN 資安事件中心（SOC 智慧研判）</h1>
+      <span id="socStatusBadge" class="badge badge-info">分析中...</span>
+    </div>
+    <div class="toolbar">
+      <a class="btn" href="/">← 返回網管儀表板</a>
+      <a class="btn" id="btnAsaLink" href="#" target="_blank" style="display:none;">🔗 ASA 5525 監控</a>
+      <select id="windowHours">
+        <option value="1">近 1 小時</option>
+        <option value="6">近 6 小時</option>
+        <option value="24" selected>近 24 小時</option>
+      </select>
+      <button class="btn btn-primary" id="btnRefresh">重新分析</button>
+      <button class="btn" id="btnCopyBlocklist">📋 複製攻擊 IP 封鎖清單</button>
+      <a class="btn" id="btnExportBlocklist" href="/api/export/blocklist.txt?hours=24">下載封鎖清單</a>
+      <a class="btn" id="btnExportCsv" href="/api/export/security.csv?hours=24">匯出資安 CSV</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta-bar">
+      <span>總出口邊界：<strong id="metaDevice">-</strong></span>
+      <span>最後分析：<strong id="metaUpdated">-</strong></span>
+      <span>VPN 情資匯入 (ASA)：<strong id="metaAsaSync">-</strong></span>
+      <span>C2 威脅情資庫：<strong id="metaThreatIntel">-</strong></span>
+      <span>內網 VM 清冊串接：<strong id="metaGuestInv">-</strong></span>
+    </div>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">降噪過濾比率</div>
+        <div class="kpi-value" style="color:#38bdf8;" id="kpiNoisePct">-</div>
+        <div class="kpi-sub" id="kpiNoiseSub">原始日誌：- ｜ 已過濾雜訊：-</div>
+      </div>
+      <div class="kpi kpi-high">
+        <div class="kpi-label">🔴 需優先處理（未阻擋／內網／設備異常）</div>
+        <div class="kpi-value" style="color:#f87171;" id="kpiActionReq">-</div>
+        <div class="kpi-sub">真正需要人工確認或排除的異常</div>
+      </div>
+      <div class="kpi" style="border-color:rgba(34,197,94,0.45);">
+        <div class="kpi-label">🛡️ 防火牆已攔截（外部掃描情資）</div>
+        <div class="kpi-value" style="color:#4ade80;" id="kpiBlocked">-</div>
+        <div class="kpi-sub">已被 FortiWAN 成功擋下（DENY），無須恐慌</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">⚠️ 涉及異常內網主機</div>
+        <div class="kpi-value" id="kpiInternal">-</div>
+        <div class="kpi-sub" id="kpiInternalList">無異常內網主機</div>
+      </div>
+    </section>
+
+    <section class="quick-tabs">
+      <button class="qtab active" data-disp="unblocked" id="qtabUnblocked">🔴 需優先處理 (0)</button>
+      <button class="qtab" data-disp="blocked" id="qtabBlocked">🛡️ 防火牆已攔截情資 (0)</button>
+      <button class="qtab" data-disp="muted" id="qtabMuted">🙈 已標記已知忽略 (0)</button>
+      <button class="qtab" data-disp="all" id="qtabAll">📋 全部活動事件 (0)</button>
+    </section>
+
+    <section class="filter-bar">
+      <div class="filter-group">
+        <select id="filterCategory">
+          <option value="">全部資安類別</option>
+          <option value="內網疑似中毒外連 C2">☣️ 內網疑似中毒外連 C2 (最高危)</option>
+          <option value="已放行穿透風險">🚨 已放行穿透風險 (FW ACCEPT)</option>
+          <option value="Web 應用層漏洞掃描">🌐 官網 HTTPS 漏洞掃描 (Nginx)</option>
+          <option value="VPN 爆破與跨設備聯防">🔥 VPN 爆破匯入 FortiWAN 封鎖</option>
+          <option value="內網異常外連">內網異常外連 (Bogon / 敏感埠)</option>
+          <option value="設備與管理安全">設備與管理安全</option>
+          <option value="高危服務埠探測">高危服務埠探測 (已攔截)</option>
+          <option value="外部多埠掃描">外部多埠掃描 (已攔截)</option>
+          <option value="高頻阻擋來源">高頻阻擋來源 (已攔截)</option>
+        </select>
+        <input type="text" id="filterSearch" placeholder="搜尋來源 IP、目標 IP、埠號或關鍵字..." style="min-width:260px;" />
+      </div>
+      <div style="font-size:12px; color:var(--muted);" id="filterCountLabel">顯示 0 筆事件</div>
+    </section>
+
+    <section id="findingList" class="finding-list"></section>
+
+    <section class="finding" style="margin-top:22px; border-left-color:var(--accent);" id="inventorySection">
+      <details open>
+        <summary style="font-size:14.5px; color:#f8fafc;">📋 對外暴露面資產對照表（1-to-1 NAT 健檢與視窗內命中統計）</summary>
+        <div style="overflow-x:auto; margin-top:8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>公網 VIP</th>
+                <th>對應內網主機</th>
+                <th>業務角色 / 資產名稱</th>
+                <th>開放服務</th>
+                <th style="text-align:right;">視窗 DNAT 命中</th>
+                <th style="text-align:right;">留存期最後命中</th>
+                <th style="text-align:right;">視窗遭擋 (DENY)</th>
+                <th>風險備註</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    let lastReport = null;
+    let activeDisp = "unblocked";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString("zh-TW", { hour12: false });
+    }
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString("zh-TW");
+    }
+
+    function renderFindings() {
+      const box = document.getElementById("findingList");
+      const sourceList = activeDisp === "muted"
+        ? ((lastReport && lastReport.muted_findings) || [])
+        : ((lastReport && lastReport.findings) || []);
+      const cat = document.getElementById("filterCategory").value;
+      const kw = document.getElementById("filterSearch").value.trim().toLowerCase();
+
+      const rows = sourceList.filter(f => {
+        if (activeDisp !== "all" && activeDisp !== "muted" && f.disposition !== activeDisp) return false;
+        if (cat && f.category !== cat) return false;
+        if (!kw) return true;
+        const hay = `${f.title} ${f.category} ${f.source_summary} ${f.target_summary} ${f.reason} ${f.mute_note || ""}`.toLowerCase();
+        return hay.includes(kw);
+      });
+
+      document.getElementById("filterCountLabel").textContent = `顯示 ${rows.length} / ${sourceList.length} 筆事件`;
+
+      if (!rows.length) {
+        const msg = activeDisp === "unblocked"
+          ? "✅ 太好了！目前沒有「未阻擋／需立即處理」的資安異常（已攔截的外部掃描請切至「🛡️ 防火牆已攔截情資」檢視）。"
+          : (activeDisp === "muted" ? "目前沒有被標記為已知忽略的事件。" : "✅ 此時間視窗與篩選條件下無符合事件。");
+        box.innerHTML = `<div class="empty-state">${msg}</div>`;
+        return;
+      }
+
+      box.innerHTML = rows.map(f => {
+        const isBlocked = f.disposition === "blocked";
+        const statusBadge = f.muted
+          ? `<span class="badge badge-muted">🙈 已標記已知忽略</span>`
+          : (isBlocked
+            ? `<span class="badge badge-ok">🛡️ 防火牆已攔截 (DENY)</span>`
+            : (f.severity === "high"
+              ? `<span class="badge badge-high">🔴 需優先處理（${esc(f.disposition_label || "未阻擋")}）</span>`
+              : `<span class="badge badge-medium">🟡 需留意（未阻擋）</span>`));
+        const cardCls = f.muted ? "" : (isBlocked ? "sev-blocked" : `sev-${esc(f.severity)}`);
+        const muteActionBtn = f.muted
+          ? `<button class="btn" onclick="toggleMute('${esc(f.id)}', false)">↩ 恢復追蹤</button>`
+          : `<button class="btn" onclick="toggleMute('${esc(f.id)}', true)">✓ 標記已知（忽略）</button>`;
+        const muteNoteHtml = f.muted && f.mute_note
+          ? `<div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">忽略備註：<strong>${esc(f.mute_note)}</strong>（${fmtTime(f.muted_at)}）</div>`
+          : "";
+        const evRows = (f.evidence || []).map(e => `
+          <tr>
+            <td class="mono" style="white-space:nowrap;">${fmtTime(e.received_at)}</td>
+            <td><span class="badge badge-muted">${esc(e.log_type)}/${esc(e.action)}</span></td>
+            <td class="mono">${esc(e.protocol || "-")}</td>
+            <td class="mono">${esc(e.source || "-")}</td>
+            <td class="mono">${esc(e.dest || "-")}</td>
+            <td class="mono" style="color:#cbd5e1;">${esc(e.message)}</td>
+          </tr>
+        `).join("");
+
+        return `
+          <article class="finding ${cardCls}">
+            <div class="finding-head">
+              <div class="finding-title-wrap">
+                ${statusBadge}
+                <span class="badge badge-info">${esc(f.category)}</span>
+                <h2 class="finding-title">${esc(f.title)}</h2>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="badge badge-muted">命中 ${fmtNum(f.event_count)} 次</span>
+                ${muteActionBtn}
+              </div>
+            </div>
+            ${muteNoteHtml}
+
+            <div class="finding-meta">
+              <div><span>來源：</span><strong class="mono">${esc(f.source_summary)}</strong></div>
+              <div><span>目標：</span><strong class="mono">${esc(f.target_summary)}</strong></div>
+              <div><span>首次發現：</span><strong class="mono">${fmtTime(f.first_seen)}</strong></div>
+              <div><span>最後出現：</span><strong class="mono">${fmtTime(f.last_seen)}</strong></div>
+            </div>
+
+            <div class="reason-box"><strong>研判說明：</strong>${esc(f.reason)}</div>
+            <div class="advice-box"><strong>建議處置：</strong>${esc(f.recommendation)}</div>
+
+            <details>
+              <summary>展開關鍵原始證據日誌（最新 ${(f.evidence || []).length} 筆）</summary>
+              <div style="overflow-x:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>時間</th>
+                      <th>類型/動作</th>
+                      <th>協定</th>
+                      <th>來源</th>
+                      <th>目的</th>
+                      <th>原始訊息</th>
+                    </tr>
+                  </thead>
+                  <tbody>${evRows}</tbody>
+                </table>
+              </div>
+            </details>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadReport() {
+      const hours = document.getElementById("windowHours").value;
+      document.getElementById("btnExportCsv").href = `/api/export/security.csv?hours=${hours}`;
+      document.getElementById("btnExportBlocklist").href = `/api/export/blocklist.txt?hours=${hours}`;
+      try {
+        const res = await fetch(`/api/security/report?hours=${hours}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        lastReport = data;
+        const s = data.summary || {};
+
+        document.getElementById("metaDevice").textContent = `${data.device_name || "FortiWAN"} (${data.device_host || "-"})`;
+        document.getElementById("metaUpdated").textContent = fmtTime(data.generated_at);
+        document.getElementById("metaAsaSync").textContent = data.asa_db_connected
+          ? `已連線（建議總出口封鎖：${fmtNum(s.cross_device_count || 0)} 件）`
+          : "未設定";
+        const ti = data.threat_intel_stats || {};
+        document.getElementById("metaThreatIntel").textContent = ti.enabled
+          ? `已啟用（${fmtNum(ti.ip_count || 0)} IP + ${fmtNum(ti.cidr_count || 0)} 惡意網段）`
+          : "離線規則";
+        document.getElementById("metaGuestInv").textContent = data.guest_inventory_count
+          ? `已自動串接 ${fmtNum(data.guest_inventory_count)} 台 VM 真名`
+          : "設定檔對照";
+        const asaBtn = document.getElementById("btnAsaLink");
+        if (data.asa_monitor_url) {
+          asaBtn.href = data.asa_monitor_url;
+          asaBtn.style.display = "inline-flex";
+        }
+
+        const badge = document.getElementById("socStatusBadge");
+        if (s.action_required_count > 0) {
+          badge.className = "badge badge-high";
+          badge.textContent = `需處理 ${s.action_required_count} 件 ｜ 已攔截 ${s.blocked_count} 件`;
+        } else if (s.blocked_count > 0) {
+          badge.className = "badge badge-ok";
+          badge.textContent = `無未阻擋異常 ｜ 防火牆已攔截 ${s.blocked_count} 件`;
+        } else {
+          badge.className = "badge badge-ok";
+          badge.textContent = "目前無資安異常";
+        }
+
+        document.getElementById("kpiNoisePct").textContent = `${Number(s.noise_reduction_pct || 0).toFixed(1)}%`;
+        document.getElementById("kpiNoiseSub").textContent =
+          `原始日誌 ${fmtNum(s.total_raw_logs)} 筆 ｜ 已濾除雜訊 ${fmtNum(s.noise_filtered_count)} 筆`;
+        document.getElementById("kpiActionReq").textContent = fmtNum(s.action_required_count);
+        document.getElementById("kpiBlocked").textContent = fmtNum(s.blocked_count);
+        document.getElementById("kpiInternal").textContent = fmtNum(s.abnormal_internal_hosts_count);
+
+        document.getElementById("qtabUnblocked").textContent = `🔴 需優先處理 (${fmtNum(s.action_required_count)})`;
+        document.getElementById("qtabBlocked").textContent = `🛡️ 防火牆已攔截情資 (${fmtNum(s.blocked_count)})`;
+        document.getElementById("qtabMuted").textContent = `🙈 已標記已知忽略 (${fmtNum(s.muted_count || 0)})`;
+        document.getElementById("qtabAll").textContent = `📋 全部活動事件 (${fmtNum(s.total_findings)})`;
+        const hosts = s.abnormal_internal_hosts || [];
+        document.getElementById("kpiInternalList").textContent = hosts.length ? hosts.join(", ") : "未偵測到異常外連內網主機";
+
+        const inv = data.exposed_inventory || [];
+        const invBody = document.getElementById("inventoryBody");
+        if (!inv.length) {
+          invBody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:16px;">尚未於 config.yaml 設定 exposed_assets</td></tr>`;
+        } else {
+          invBody.innerHTML = inv.map(a => {
+            const riskCls = a.risk_note && (a.risk_note.includes("高") || a.risk_note.includes("殭屍") || a.risk_note.includes("Any") || a.risk_note.includes("SSH")) ? "badge-high" : (a.risk_note ? "badge-medium" : "badge-ok");
+            const lastHitCell = a.last_hit_at
+              ? `<span style="color:#7dd3fc;">${fmtTime(a.last_hit_at)}</span>`
+              : `<span class="badge badge-muted">0 命中（觀察中）</span>`;
+            return `
+              <tr>
+                <td class="mono"><strong>${esc(a.vip)}</strong></td>
+                <td class="mono">${esc(a.internal_ip || "-")}</td>
+                <td>${esc(a.label || "-")}</td>
+                <td class="mono" style="font-size:12px;">${esc(a.services || "-")}</td>
+                <td class="mono" style="text-align:right;color:${a.dnat_hits > 0 ? "#38bdf8" : "#64748b"};">${fmtNum(a.dnat_hits)}</td>
+                <td class="mono" style="text-align:right;">${lastHitCell}</td>
+                <td class="mono" style="text-align:right;color:${a.deny_hits > 0 ? "#f87171" : "#64748b"};">${fmtNum(a.deny_hits)}</td>
+                <td><span class="badge ${riskCls}">${esc(a.risk_note || "正常")}</span></td>
+              </tr>
+            `;
+          }).join("");
+        }
+
+        renderFindings();
+      } catch (e) {
+        console.error("載入資安分析失敗", e);
+      }
+    }
+
+    window.toggleMute = async function(findingId, shouldMute) {
+      let note = "";
+      if (shouldMute) {
+        note = window.prompt("選填忽略原因（例如：已知背景探測／合法系統）：", "已知行為，暫時忽略");
+        if (note === null) return;
+      }
+      const url = shouldMute ? "/api/security/mute" : "/api/security/unmute";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ finding_id: findingId, note }),
+      });
+      if (res.ok) await loadReport();
+    };
+
+    document.getElementById("btnCopyBlocklist").addEventListener("click", async () => {
+      const list = (lastReport && lastReport.recommended_blocklist) || [];
+      if (!list.length) {
+        alert("目前視窗內無建議封鎖的外部攻擊 IP。");
+        return;
+      }
+      const text = list.map(x => x.ip).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = document.getElementById("btnCopyBlocklist");
+        const orig = btn.textContent;
+        btn.textContent = `✅ 已複製 ${list.length} 個攻擊 IP`;
+        setTimeout(() => { btn.textContent = orig; }, 2200);
+      } catch (e) {
+        window.prompt("複製以下攻擊來源 IP 清單：", text);
+      }
+    });
+
+    document.getElementById("windowHours").addEventListener("change", loadReport);
+    document.getElementById("btnRefresh").addEventListener("click", loadReport);
+    document.getElementById("filterCategory").addEventListener("change", renderFindings);
+    document.getElementById("filterSearch").addEventListener("input", renderFindings);
+    document.querySelectorAll(".qtab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeDisp = btn.dataset.disp;
+        document.querySelectorAll(".qtab").forEach(b => b.classList.toggle("active", b === btn));
+        renderFindings();
+      });
+    });
+
+    loadReport();
+    setInterval(loadReport, 30000);
+  </script>
+</body>
+</html>

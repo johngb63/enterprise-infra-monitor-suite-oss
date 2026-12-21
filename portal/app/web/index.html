@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企業內網監控中心 (SSO)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bar: #0b1120;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      font-size: 14px;
+    }
+    .topbar {
+      height: 52px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 15px; color: #f8fafc; white-space: nowrap;
+    }
+    .nav-tabs {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    }
+    .nav-btn {
+      background: rgba(30, 41, 59, 0.7);
+      color: #cbd5e1;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45); color: #fff; }
+    .nav-btn.active { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.7); color: #7dd3fc; font-weight: 700; }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #64748b; }
+    .dot-ok { background: var(--green); box-shadow: 0 0 6px rgba(34,197,94,0.7); }
+    .dot-warn { background: var(--yellow); box-shadow: 0 0 6px rgba(234,179,8,0.7); }
+    .dot-crit { background: var(--red); box-shadow: 0 0 6px rgba(239,68,68,0.8); }
+
+    .pill-cnt {
+      font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.24); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45);
+    }
+    .pill-cnt-warn {
+      background: rgba(234, 179, 8, 0.22); color: #fde047; border-color: rgba(234,179,8,0.45);
+    }
+
+    .right-tools { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .tool-btn {
+      background: var(--panel); color: #cbd5e1; border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; text-decoration: none;
+    }
+    .tool-btn:hover { border-color: var(--accent); color: #fff; }
+
+    .workspace {
+      height: calc(100vh - 52px);
+      width: 100%;
+      position: relative;
+    }
+    .view-pane {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .view-pane.active { display: block; }
+
+    #pane-overview {
+      overflow-y: auto;
+      padding: 20px 24px 48px;
+    }
+    .overview-wrap { max-width: 1480px; margin: 0 auto; }
+
+    .hero-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 18px;
+    }
+    .hero-bar h2 { margin: 0; font-size: 19px; color: #f8fafc; }
+    .hero-sub { font-size: 12.5px; color: var(--muted); }
+
+    .sys-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) { .sys-grid { grid-template-columns: 1fr; } }
+
+    .sys-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .sys-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .sys-card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .sys-title { font-size: 16px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-ok { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .badge-warn { background: rgba(234,179,8,0.18); color: #facc15; border: 1px solid rgba(234,179,8,0.4); }
+    .badge-err { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .badge-muted { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+
+    .metric-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 640px) { .metric-grid { grid-template-columns: 1fr; } }
+    .metric-box {
+      background: var(--panel-alt); border: 1px solid #263246; border-radius: 8px; padding: 10px 12px;
+    }
+    .metric-label { font-size: 11.5px; color: var(--muted); }
+    .metric-val { font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 3px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card-header h3 { margin: 0; font-size: 15px; color: #f8fafc; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: var(--panel-alt); color: var(--muted); font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .empty { text-align: center; color: var(--muted); padding: 26px 12px; }
+
+    iframe.app-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: var(--bg);
+    }
+
+    /* 全站 5 層端到端架構圖樣式 */
+    .topo-shell { padding: 14px 20px 28px; max-width: 1520px; margin: 0 auto; }
+    .topo-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .topo-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; }
+    .topo-canvas {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px; overflow-x: auto; box-shadow: inset 0 0 40px rgba(2,132,199,0.06);
+    }
+    .topo-canvas svg { width: 100%; min-width: 1040px; height: auto; display: block; }
+    .arch-node { cursor: pointer; }
+    .arch-node rect.nbox { transition: filter 0.15s, stroke-width 0.15s; }
+    .arch-node:hover rect.nbox { filter: brightness(1.18); stroke-width: 2.5px; }
+    @keyframes flowDash { to { stroke-dashoffset: -28; } }
+    .flow-pulse { animation: flowDash 1.8s linear infinite; pointer-events: none; }
+    .flow-fast { animation: flowDash 0.85s linear infinite; pointer-events: none; }
+    .topo-hint { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span id="overallDot" class="dot dot-ok"></span>
+      <span id="portalTitle">企業內網監控中心</span>
+    </div>
+    <div class="nav-tabs" id="navTabs">
+      <button class="nav-btn active" data-view="overview">📊 全站總覽 (NOC)</button>
+      <button class="nav-btn" data-view="topology">🗺 全站架構圖</button>
+      <button class="nav-btn" data-view="asa"><span class="dot" id="dot-asa"></span>Cisco ASA VPN <span id="cnt-asa"></span></button>
+      <button class="nav-btn" data-view="fortiwan"><span class="dot" id="dot-fortiwan"></span>FortiWAN 流量/資安 <span id="cnt-fortiwan"></span></button>
+      <button class="nav-btn" data-view="proxmox"><span class="dot" id="dot-proxmox"></span>Proxmox VE <span id="cnt-proxmox"></span></button>
+      <button class="nav-btn" data-view="vsphere"><span class="dot" id="dot-vsphere"></span>VMware vSphere <span id="cnt-vsphere"></span></button>
+      <button class="nav-btn" data-view="hardware"><span class="dot" id="dot-hardware"></span>硬體與儲存 (OOB / SAN / NAS) <span id="cnt-hardware"></span></button>
+      <button class="nav-btn" data-view="guests"><span class="dot" id="dot-guests"></span>Guest 與關鍵服務 <span id="cnt-guests"></span></button>
+      <button class="nav-btn" data-view="network"><span class="dot" id="dot-network"></span>網路交換器 <span id="cnt-network"></span></button>
+    </div>
+    <div class="right-tools">
+      <button class="tool-btn" id="refreshBtn" title="重新整理目前畫面">重新整理</button>
+      <a class="tool-btn" id="openNewTabBtn" href="/app/vsphere/" target="_blank" style="display:none;" title="於新分頁獨立開啟">新分頁開</a>
+      <a class="tool-btn" id="logoutBtn" href="/logout">登出</a>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- 全站總覽 -->
+    <div class="view-pane active" id="pane-overview">
+      <div class="overview-wrap">
+        <div class="hero-bar">
+          <div>
+            <h2>全站即時健康總覽 (NOC)</h2>
+            <div class="hero-sub" id="heroSub">載入中...</div>
+          </div>
+          <div id="heroBadges"></div>
+        </div>
+        <div class="sys-grid" id="sysCardsGrid"></div>
+        <div class="card">
+          <div class="card-header">
+            <h3>全站即時未靜音告警彙整（跨七大監控系統）</h3>
+            <span id="alertCountBadge" class="badge badge-muted">-</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>等級</th><th>系統</th><th>目標</th><th>標題與說明</th><th>操作</th></tr>
+              </thead>
+              <tbody id="portalAlertsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全站 5 層端到端架構圖 -->
+    <div class="view-pane" id="pane-topology">
+      <div class="topo-shell">
+        <div class="topo-bar">
+          <div>
+            <h2 style="margin:0;font-size:18px;color:#f8fafc;">企業全機房端到端即時架構圖</h2>
+            <div class="hero-sub" id="topoSub">自動整合 FortiWAN / ASA / Cisco 核心與 10G 交換 / Proxmox VE / VMware vSphere / SA3400D / MD3820f</div>
+          </div>
+          <div class="topo-legend">
+            <span class="badge badge-ok">● 健康</span>
+            <span class="badge badge-warn">● 警告</span>
+            <span class="badge badge-err">● 嚴重/離線</span>
+            <span class="badge" style="background:rgba(168,85,247,0.16);color:#d8b4fe;border:1px solid rgba(168,85,247,0.4);">━ 10G Fabric A</span>
+            <span class="badge" style="background:rgba(45,212,191,0.16);color:#5eead4;border:1px solid rgba(45,212,191,0.4);">━ 10G Fabric B (iSCSI)</span>
+            <span class="badge" style="background:rgba(245,158,11,0.16);color:#fcd34d;border:1px solid rgba(245,158,11,0.45);">━ FC SAN 8G 光纖</span>
+            <span class="badge" style="background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);">━ Po1 ×4</span>
+            <span class="badge badge-muted">┄ 未納管 / 斷線</span>
+            <button class="tool-btn" id="topoRefreshBtn">↻ 更新圖表</button>
+          </div>
+        </div>
+        <div class="topo-canvas" id="fullTopoCanvas">
+          <div class="empty">正在整合七大戰情室即時狀態繪製架構圖...</div>
+        </div>
+        <div class="topo-hint">
+          <span>提示：點選圖上任一設備或叢集方塊，可直接跳轉至對應詳細戰情室（含 ESXi 硬體異常與 10G 連線狀態）。</span>
+          <span id="topoUpdated">尚未更新</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 各戰情室嵌入區（點選時延遲載入，切換不重載、免重登） -->
+    <div class="view-pane" id="pane-asa"><iframe class="app-frame" id="frame-asa" data-src="/app/asa/"></iframe></div>
+    <div class="view-pane" id="pane-fortiwan"><iframe class="app-frame" id="frame-fortiwan" data-src="/app/fortiwan/"></iframe></div>
+    <div class="view-pane" id="pane-proxmox"><iframe class="app-frame" id="frame-proxmox" data-src="/app/proxmox/"></iframe></div>
+    <div class="view-pane" id="pane-vsphere"><iframe class="app-frame" id="frame-vsphere" data-src="/app/vsphere/"></iframe></div>
+    <div class="view-pane" id="pane-hardware"><iframe class="app-frame" id="frame-hardware" data-src="/app/hardware/"></iframe></div>
+    <div class="view-pane" id="pane-guests"><iframe class="app-frame" id="frame-guests" data-src="/app/guests/"></iframe></div>
+    <div class="view-pane" id="pane-network"><iframe class="app-frame" id="frame-network" data-src="/app/network/"></iframe></div>
+  </div>
+
+  <script>
+    const VALID_VIEWS = ["overview", "topology", "asa", "fortiwan", "proxmox", "vsphere", "hardware", "guests", "network"];
+    let currentView = "overview";
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function switchView(view, pushHistory = true) {
+      if (!VALID_VIEWS.includes(view)) view = "overview";
+      currentView = view;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+      document.querySelectorAll(".view-pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + view));
+
+      const openBtn = document.getElementById("openNewTabBtn");
+      if (view === "overview" || view === "topology") {
+        openBtn.style.display = "none";
+        if (view === "topology") loadFullTopology();
+      } else {
+        openBtn.style.display = "inline-block";
+        openBtn.href = `/app/${view}/`;
+        const fr = document.getElementById("frame-" + view);
+        if (fr && !fr.getAttribute("src")) {
+          fr.setAttribute("src", fr.dataset.src);
+        }
+      }
+      if (window.location.hash !== "#" + view) {
+        if (pushHistory) {
+          history.pushState({ view }, "", "#" + view);
+        } else {
+          history.replaceState({ view }, "", "#" + view);
+        }
+      }
+    }
+
+    function statusBadge(st, online) {
+      if (!online) return '<span class="badge badge-err">離線</span>';
+      if (st === "critical") return '<span class="badge badge-err">有嚴重告警</span>';
+      if (st === "warning") return '<span class="badge badge-warn">有警告</span>';
+      return '<span class="badge badge-ok">健康正常</span>';
+    }
+
+    function dotClass(st, online) {
+      if (!online || st === "critical") return "dot dot-crit";
+      if (st === "warning") return "dot dot-warn";
+      return "dot dot-ok";
+    }
+
+    async function loadSummary() {
+      try {
+        const resp = await fetch("/api/portal/summary", { credentials: "same-origin" });
+        if (resp.status === 401) { window.location.href = "/login"; return; }
+        const data = await resp.json();
+
+        document.getElementById("portalTitle").textContent = data.site_title || "企業內網監控中心";
+        document.getElementById("logoutBtn").style.display = data.auth_enabled ? "inline-block" : "none";
+
+        const totCrit = data.total_crit || 0;
+        const totWarn = data.total_warn || 0;
+        document.getElementById("overallDot").className = totCrit > 0 ? "dot dot-crit" : (totWarn > 0 ? "dot dot-warn" : "dot dot-ok");
+        document.getElementById("heroSub").textContent = `單一登入帳號：${data.username || "admin"} ｜ 自動每 30 秒同步各戰情室監控狀態`;
+        document.getElementById("heroBadges").innerHTML =
+          `<span class="badge ${totCrit > 0 ? 'badge-err' : 'badge-ok'}">嚴重 ${totCrit}</span> ` +
+          `<span class="badge ${totWarn > 0 ? 'badge-warn' : 'badge-muted'}">警告 ${totWarn}</span>`;
+
+        const systems = data.systems || [];
+        systems.forEach(sys => {
+          const dEl = document.getElementById("dot-" + sys.id);
+          if (dEl) dEl.className = dotClass(sys.status, sys.online);
+          const cEl = document.getElementById("cnt-" + sys.id);
+          if (cEl) {
+            if (sys.crit_count > 0) cEl.innerHTML = `<span class="pill-cnt">${sys.crit_count}</span>`;
+            else if (sys.warn_count > 0) cEl.innerHTML = `<span class="pill-cnt pill-cnt-warn">${sys.warn_count}</span>`;
+            else cEl.innerHTML = "";
+          }
+        });
+
+        document.getElementById("sysCardsGrid").innerHTML = systems.map(sys => `
+          <div class="sys-card" onclick="switchView('${esc(sys.id)}')">
+            <div class="sys-card-head">
+              <div class="sys-title">
+                <span class="${dotClass(sys.status, sys.online)}"></span>
+                <span>${esc(sys.label)}</span>
+              </div>
+              <div>
+                ${statusBadge(sys.status, sys.online)}
+              </div>
+            </div>
+            <div class="metric-grid">
+              ${(sys.metrics || []).map(m => `
+                <div class="metric-box">
+                  <div class="metric-label">${esc(m.label)}</div>
+                  <div class="metric-val">${esc(m.value)}</div>
+                </div>
+              `).join("")}
+            </div>
+            <div style="margin-top:10px;display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+              <span>嚴重 ${sys.crit_count} / 警告 ${sys.warn_count}</span>
+              <span style="color:#7dd3fc;">點此進入詳細戰情室 →</span>
+            </div>
+          </div>
+        `).join("");
+
+        const alerts = data.alerts || [];
+        document.getElementById("alertCountBadge").textContent = `共 ${alerts.length} 筆`;
+        document.getElementById("portalAlertsBody").innerHTML = alerts.map(a => `
+          <tr>
+            <td>${a.severity === "critical" ? '<span class="badge badge-err">嚴重</span>' : '<span class="badge badge-warn">警告</span>'}</td>
+            <td><span class="badge badge-muted">${esc(a.system_label)}</span></td>
+            <td class="mono">${esc(a.target)}</td>
+            <td>
+              <strong>${esc(a.title)}</strong>
+              <div style="font-size:12px;color:var(--muted);">${esc(a.message)}</div>
+            </td>
+            <td style="white-space:nowrap;"><button class="tool-btn" style="white-space:nowrap;" onclick="switchView('${esc(a.system_id)}')">前往處理</button></td>
+          </tr>
+        `).join("") || '<tr><td colspan="5" class="empty">🎉 全站監控系統目前無任何未靜音告警！</td></tr>';
+      } catch (err) {
+        document.getElementById("heroSub").textContent = "更新失敗：" + err.message;
+      }
+    }
+
+    async function fetchJsonSafe(url) {
+      try {
+        const r = await fetch(url, { credentials: "same-origin" });
+        if (!r.ok) return null;
+        return await r.json();
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    function hColor(st) {
+      if (st === "ok" || st === "healthy" || st === "optimal" || st === "green") return "#22c55e";
+      if (st === "warning" || st === "warn" || st === "yellow" || st === "degraded") return "#eab308";
+      if (st === "critical" || st === "crit" || st === "error" || st === "red" || st === "down") return "#ef4444";
+      return "#64748b";
+    }
+
+    function nodeSvg(x, y, w, h, title, line1, line2, st, targetView, dashed = false, badge = "") {
+      const col = hColor(st);
+      const fill = st === "critical" ? "#2a1215" : (st === "warning" ? "#261f0e" : "#162033");
+      const dashAttr = dashed ? 'stroke-dasharray="5 3"' : "";
+      const clickAttr = targetView ? `onclick="switchView('${esc(targetView)}')"` : "";
+      let badgeHtml = "";
+      if (badge) {
+        const bw = Math.max(54, badge.length * 5.8 + 12);
+        badgeHtml = `<rect x="${x + w - bw - 8}" y="${y + 8}" width="${bw}" height="17" rx="4" fill="#0b1220" stroke="${col}" stroke-width="0.9" stroke-opacity="0.7"/>` +
+          `<text x="${x + w - bw/2 - 8}" y="${y + 19.5}" text-anchor="middle" fill="#cbd5e1" font-size="9.0" font-family="ui-monospace, monospace">${esc(badge)}</text>`;
+      }
+      return `
+        <g class="arch-node" ${clickAttr}>
+          <rect class="nbox" x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${col}" stroke-width="1.8" ${dashAttr}/>
+          <circle cx="${x + 13}" cy="${y + 18}" r="4.3" fill="${col}"/>
+          <text x="${x + 24}" y="${y + 22}" fill="#f8fafc" font-size="12" font-weight="700">${esc(title)}</text>
+          ${badgeHtml}
+          <text x="${x + 13}" y="${y + 40}" fill="#7dd3fc" font-size="10.6" font-family="ui-monospace, monospace">${esc(line1)}</text>
+          ${line2 ? `<text x="${x + 13}" y="${y + 56}" fill="#94a3b8" font-size="10.0">${esc(line2)}</text>` : ""}
+        </g>
+      `;
+    }
+
+    function edgeLine(x1, y1, x2, y2, color, width, label = "", dash = "", flow = false, fast = false, subLabel = "", t = 0.5) {
+      const d = dash ? `stroke-dasharray="${dash}"` : "";
+      let s = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" stroke-opacity="${dash ? '0.68' : '0.88'}" ${d}/>`;
+      if (flow && !dash) {
+        s += `<line class="${fast ? 'flow-fast' : 'flow-pulse'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-width="${Math.max(1.2, width * 0.48)}" stroke-opacity="0.72" stroke-dasharray="4 10" stroke-linecap="round"/>`;
+      }
+      if (label || subLabel) {
+        const mx = x1 + (x2 - x1) * t, my = y1 + (y2 - y1) * t;
+        const txt1 = label || "";
+        const txt2 = subLabel || "";
+        const maxLen = Math.max(txt1.length, txt2.length);
+        const lw = Math.max(58, maxLen * 6.5 + 14);
+        const lh = txt2 ? 30 : 18;
+        const ly = my - lh / 2;
+        s += `<rect x="${mx - lw/2}" y="${ly}" width="${lw}" height="${lh}" rx="5" fill="#0b1220" fill-opacity="0.96" stroke="${color}" stroke-width="1"/>`;
+        if (txt2) {
+          s += `<text x="${mx}" y="${ly + 12}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="600" font-family="ui-monospace, monospace">${esc(txt1)}</text>`;
+          s += `<text x="${mx}" y="${ly + 24}" text-anchor="middle" fill="#7dd3fc" font-size="9.1" font-family="ui-monospace, monospace">${esc(txt2)}</text>`;
+        } else {
+          s += `<text x="${mx}" y="${my + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-family="ui-monospace, monospace">${esc(txt1)}</text>`;
+        }
+      }
+      return s;
+    }
+
+    function polyEdge(pts, color, width, label = "", subLabel = "", lx = 0, ly = 0, flow = false, fast = false) {
+      const pstr = pts.map(p => p.join(",")).join(" ");
+      let s = `<polyline points="${pstr}" fill="none" stroke="${color}" stroke-width="${width}" stroke-opacity="0.88" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (flow) {
+        s += `<polyline class="${fast ? 'flow-fast' : 'flow-pulse'}" points="${pstr}" fill="none" stroke="#ffffff" stroke-width="${Math.max(1.2, width * 0.48)}" stroke-opacity="0.72" stroke-dasharray="4 10" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      if (label || subLabel) {
+        const maxLen = Math.max((label || "").length, (subLabel || "").length);
+        const lw = Math.max(68, maxLen * 6.5 + 14);
+        const lh = subLabel ? 30 : 18;
+        const topY = ly - lh / 2;
+        s += `<rect x="${lx - lw/2}" y="${topY}" width="${lw}" height="${lh}" rx="5" fill="#0b1220" fill-opacity="0.96" stroke="${color}" stroke-width="1"/>`;
+        if (subLabel) {
+          s += `<text x="${lx}" y="${topY + 12}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="600" font-family="ui-monospace, monospace">${esc(label)}</text>`;
+          s += `<text x="${lx}" y="${topY + 24}" text-anchor="middle" fill="#7dd3fc" font-size="9.1" font-family="ui-monospace, monospace">${esc(subLabel)}</text>`;
+        } else {
+          s += `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-family="ui-monospace, monospace">${esc(label)}</text>`;
+        }
+      }
+      return s;
+    }
+
+    function fmtRate(inM, outM) {
+      const a = Number(inM || 0), b = Number(outM || 0);
+      if (a <= 0 && b <= 0) return "";
+      const tot = a + b;
+      const f = v => v >= 1000 ? `${(v / 1000).toFixed(2)}G` : (v >= 10 ? `${v.toFixed(0)}M` : `${v.toFixed(1)}M`);
+      return `↓${f(a)} ↑${f(b)}`;
+    }
+
+    function findIfRate(sw, portName) {
+      if (!sw || !sw.interfaces) return { in_mbps: 0, out_mbps: 0, total: 0, up: false };
+      const target = portName.toLowerCase();
+      const hit = sw.interfaces.find(i => (i.name || "").toLowerCase() === target);
+      if (!hit) return { in_mbps: 0, out_mbps: 0, total: 0, up: false };
+      const im = Number(hit.in_mbps || 0), om = Number(hit.out_mbps || 0);
+      return { in_mbps: im, out_mbps: om, total: im + om, up: hit.oper_status === "up" };
+    }
+
+    async function loadFullTopology() {
+      const canvas = document.getElementById("fullTopoCanvas");
+      const [sumD, netD, pveD, vsD, hwD, fwD] = await Promise.all([
+        fetchJsonSafe("/api/portal/summary"),
+        fetchJsonSafe("/app/network/api/overview"),
+        fetchJsonSafe("/app/proxmox/api/overview"),
+        fetchJsonSafe("/app/vsphere/api/overview"),
+        fetchJsonSafe("/app/hardware/api/overview"),
+        fetchJsonSafe("/app/fortiwan/api/overview"),
+      ]);
+
+      const sysMap = {};
+      ((sumD && sumD.systems) || []).forEach(s => { sysMap[s.id] = s; });
+      const swMap = {};
+      (((netD && netD.snapshot) || {}).switches || []).forEach(sw => { swMap[sw.ip] = sw; });
+
+      // FortiWAN 即時 WAN 總流量
+      const fwWans = ((fwD && fwD.snapshot) || {}).wan_links || [];
+      const fwIn = fwWans.reduce((acc, w) => acc + Number(w.in_mbps || 0), 0);
+      const fwOut = fwWans.reduce((acc, w) => acc + Number(w.out_mbps || 0), 0);
+      const fwRate = fmtRate(fwIn, fwOut);
+
+      // Proxmox 節點：自動拆分「叢集節點」與「獨立單機」
+      const pveSnap = (pveD && pveD.snapshot) || {};
+      const allPve = (pveSnap.nodes || []);
+      const pveFallback = [
+        { name: "pve-01", ip: "10.0.10.31", cpu_usage_pct: null, mem_usage_pct: null, status: "unknown" },
+        { name: "pve-02", ip: "10.0.10.32", cpu_usage_pct: null, mem_usage_pct: null, status: "unknown" },
+      ];
+      const pveList = allPve.length ? allPve : pveFallback;
+      const pveClusterNodes = pveList.filter(n => !n.is_standalone && !/standalone/i.test(String(n.name || n.node || "")));
+      const pveStandaloneNodes = pveList.filter(n => n.is_standalone || /standalone/i.test(String(n.name || n.node || "")));
+
+      // vSphere ESXi 主機、FC HBA 與 CIMC 硬體異常對應
+      const vsSnap = (vsD && vsD.snapshot) || {};
+      const esxiHosts = (vsSnap.hosts || []).slice(0, 10);
+      const fcHbas = vsSnap.fc_hbas || [];
+      const badCimc = new Set();
+      (vsSnap.cimc_hosts || []).forEach(c => {
+        if (c.overall_health === "critical") badCimc.add(String(c.name || ""));
+      });
+      const vsAlerts = vsSnap.alerts || [];
+
+      // 依 host 彙整 FC 光纖卡：區分「真實使用中 (online)」與「未插線空埠 (offline 且無 target_wwns)」
+      const fcByHost = {};
+      let fcUnusedPorts = 0;
+      fcHbas.forEach(h => {
+        const key = String(h.host || "").trim();
+        if (!key) return;
+        const isUp = String(h.status || "").toLowerCase() === "online";
+        const hasTarget = Array.isArray(h.target_wwns) && h.target_wwns.length > 0;
+        if (!isUp && !hasTarget) {
+          fcUnusedPorts++;
+          return; // 雙埠光纖卡未插線之空埠，不畫紅燈「離線」嚇人
+        }
+        if (!fcByHost[key]) fcByHost[key] = [];
+        fcByHost[key].push(h);
+      });
+
+      // Hardware / NAS / MD3820f
+      const hwSnap = (hwD && hwD.snapshot) || {};
+      const syno = (hwSnap.nas_hosts || [])[0];
+      const md = hwSnap.san_md3820f || vsSnap.san_md3820f;
+
+      const stOf = id => {
+        const s = sysMap[id];
+        if (!s) return "unknown";
+        if (!s.online) return "critical";
+        return s.status || "ok";
+      };
+      const swSt = ip => (swMap[ip] ? swMap[ip].overall_health : "unknown");
+      const swSub = ip => {
+        const sw = swMap[ip];
+        if (!sw) return "待採集";
+        if (!sw.reachable) return "離線 / ICMP 逾時";
+        if (sw.cpu_pct != null) return `CPU ${Math.round(sw.cpu_pct)}% · UP ${sw.up_ports}/${sw.total_ports}`;
+        return `ICMP ${sw.icmp_rtt_ms != null ? sw.icmp_rtt_ms + "ms" : "OK"}`;
+      };
+
+      const W = 1440, H = 724;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+      function busLabel(cx, cy, color, line1, line2 = "") {
+        const maxLen = Math.max(line1.length, (line2 || "").length);
+        const lw = Math.max(76, maxLen * 6.4 + 14);
+        const lh = line2 ? 29 : 18;
+        const topY = cy - lh / 2;
+        let s = `<rect x="${cx - lw/2}" y="${topY}" width="${lw}" height="${lh}" rx="5" fill="#0b1220" stroke="${color}" stroke-width="1"/>`;
+        if (line2) {
+          s += `<text x="${cx}" y="${topY + 11.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.3" font-weight="600" font-family="ui-monospace, monospace">${esc(line1)}</text>`;
+          s += `<text x="${cx}" y="${topY + 23.5}" text-anchor="middle" fill="#7dd3fc" font-size="8.9" font-family="ui-monospace, monospace">${esc(line2)}</text>`;
+        } else {
+          s += `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.3" font-family="ui-monospace, monospace">${esc(line1)}</text>`;
+        }
+        return s;
+      }
+
+      const swList = (((netD && netD.snapshot) || {}).switches || []);
+      const swCore = swList.find(s => s.role === "core") || swList[0];
+      const swDist = swList.find(s => s.role === "distribution");
+      const swAggs = swList.filter(s => s.role === "10g-agg").sort((a, b) => String(a.ip || "").localeCompare(String(b.ip || ""), undefined, { numeric: true }));
+      const swAggA = swAggs[0];
+      const swAggB = swAggs[1];
+      const swAccess = swList.find(s => s.role === "access");
+      const swStObj = sw => (sw ? sw.overall_health : "unknown");
+      const swSubObj = sw => {
+        if (!sw) return "待採集";
+        if (!sw.reachable) return "離線 / ICMP 逾時";
+        if (sw.cpu_pct != null) return `CPU ${Math.round(sw.cpu_pct)}% · UP ${sw.up_ports}/${sw.total_ports}`;
+        return `ICMP ${sw.icmp_rtt_ms != null ? sw.icmp_rtt_ms + "ms" : "OK"}`;
+      };
+      const rPo1 = findIfRate(swCore, "Po1");
+      const rCoreA = findIfRate(swCore, "Gi1/0/28");
+      const rCoreB = findIfRate(swCore, "Gi1/0/27");
+      const r60_pve = findIfRate(swAggA, "te1/0/1");
+      const r60_pve1 = findIfRate(swAggA, "te1/0/3");
+      const r60_nas = findIfRate(swAggA, "te1/0/4");
+      const r61_pve = findIfRate(swAggB, "te1/0/1");
+      const r61_pve1 = findIfRate(swAggB, "te1/0/2");
+      const r61_nas = findIfRate(swAggB, "te1/0/4");
+
+      // === Cisco CVD 4 層黃金分區（16:9 單螢幕完整瀏覽）===
+      svg += `<rect x="20" y="14" width="1400" height="202" rx="12" fill="rgba(30,41,59,0.22)" stroke="#1e293b" stroke-width="1"/>`;
+      svg += `<text x="36" y="34" fill="#64748b" font-size="10.5" font-weight="700">L1 邊界 / 資安</text>`;
+      svg += `<text x="36" y="138" fill="#64748b" font-size="10.5" font-weight="700">L2 核心 / 接入網路</text>`;
+
+      svg += `<rect x="20" y="234" width="684" height="474" rx="12" fill="rgba(14,116,144,0.06)" stroke="rgba(56,189,248,0.28)" stroke-width="1.2"/>`;
+      svg += `<text x="38" y="256" fill="#7dd3fc" font-size="11.5" font-weight="700">Proxmox VE Cluster · 10G 雙軌 Fabric A/B · Synology SA3400D（OOB 內嵌於主機卡）</text>`;
+
+      svg += `<rect x="722" y="234" width="698" height="474" rx="12" fill="rgba(126,34,206,0.06)" stroke="rgba(168,85,247,0.28)" stroke-width="1.2"/>`;
+      svg += `<text x="740" y="256" fill="#d8b4fe" font-size="11.5" font-weight="700">VMware vSphere (vCenter) · FC SAN Storage</text>`;
+
+      // L1 <-> L2 正交連線
+      svg += polyEdge([[480, 88], [480, 108], [585, 108], [585, 130]], "#38bdf8", 2.4, "WAN/LAN", fwRate, 480, 108, true, (fwIn + fwOut) > 30);
+      svg += polyEdge([[720, 88], [720, 108], [615, 108], [615, 130]], "#38bdf8", 2.0, "VPN", "", 720, 108, true);
+      svg += polyEdge([[970, 88], [970, 108], [645, 108], [645, 130]], "#64748b", 1.8, "Mgmt", "", 970, 108, false);
+
+      // L2 核心水平連線
+      svg += edgeLine(260, 163, 490, 163, "#64748b", 1.8, "Gi1/0/44", "4 3", false, false, "", 0.5);
+      svg += edgeLine(720, 163, 900, 163, "#38bdf8", 4.2, "Po1 ×4 (1G)", "", true, rPo1.total > 50, fmtRate(rPo1.in_mbps, rPo1.out_mbps), 0.5);
+      svg += edgeLine(1110, 163, 1200, 163, "#64748b", 1.8, "1G", "4 3", false, false, "", 0.5);
+
+      // L2 Core -> L3 左欄 Fabric A/B & 右欄 vSphere
+      svg += polyEdge([[530, 196], [530, 224], [190, 224], [190, 276]], "#a855f7", 2.2, "Gi1/0/28 · 1G", fmtRate(rCoreA.in_mbps, rCoreA.out_mbps), 350, 224, true, rCoreA.total > 50);
+      svg += polyEdge([[565, 196], [565, 276]], "#2dd4bf", 2.2, "Gi1/0/27 · 1G", fmtRate(rCoreB.in_mbps, rCoreB.out_mbps), 565, 224, true, rCoreB.total > 50);
+      svg += polyEdge([[660, 196], [660, 224], [1070, 224], [1070, 286]], "#38bdf8", 2.4, "1G / Mgmt 骨幹", "", 880, 224, true, false);
+
+      // 左欄：零交叉雙軌垂直匯流排（Fabric A 左 x=68、Fabric B 右 x=656）
+      const busAx = 68, busBx = 656;
+      const cardX = 200, cardW = 324;
+      const pveRowY = [372, 464];
+      const nasY = 562;
+
+      svg += `<polyline points="92,308 68,308 68,598" fill="none" stroke="#a855f7" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      svg += `<polyline class="flow-pulse" points="92,308 68,308 68,598" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.65" stroke-dasharray="4 10" stroke-linecap="round"/>`;
+      svg += `<polyline points="632,308 656,308 656,598" fill="none" stroke="#2dd4bf" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+      pveClusterNodes.slice(0, 2).forEach((n, idx) => {
+        const py = pveRowY[idx];
+        const midY = py + 36;
+        const nm = n.node || n.name || "";
+        const rA = nm === "pve1" ? r60_pve1 : r60_pve;
+        const rB = nm === "pve1" ? r61_pve1 : r61_pve;
+        svg += edgeLine(busAx, midY, cardX, midY, "#a855f7", 3.0, "", "", true, rA.total > 100);
+        svg += busLabel(134, midY, "#a855f7", "10G-A", fmtRate(rA.in_mbps, rA.out_mbps) || "使用中");
+        svg += edgeLine(cardX + cardW, midY, busBx, midY, "#2dd4bf", 3.0, "", rB.total > 0 ? "" : "6 4", rB.total > 0, rB.total > 100);
+        svg += busLabel(590, midY, "#2dd4bf", "10G-B", fmtRate(rB.in_mbps, rB.out_mbps) || "待命 / 0M");
+      });
+
+      const nasMidY = nasY + 36;
+      svg += edgeLine(busAx, nasMidY, cardX, nasMidY, "#a855f7", 3.6, "", "", true, r60_nas.total > 100);
+      svg += busLabel(134, nasMidY, "#a855f7", "Ctrl-A 10G", fmtRate(r60_nas.in_mbps, r60_nas.out_mbps) || "使用中");
+      svg += edgeLine(cardX + cardW, nasMidY, busBx, nasMidY, "#2dd4bf", 3.6, "", r61_nas.total > 0 ? "" : "6 4", r61_nas.total > 0, r61_nas.total > 100);
+      svg += busLabel(590, nasMidY, "#2dd4bf", "Ctrl-B 10G", fmtRate(r61_nas.in_mbps, r61_nas.out_mbps) || "待命 / 0M");
+
+      svg += nodeSvg(92, 276, 240, 64, `${swAggA ? swAggA.name : "agg-sw-a"} (Fabric A)`, `${swAggA ? swAggA.ip : "10.0.10.60"} · ${swAggA ? swAggA.model : "10G Switch"}`, `主用 · ${swSubObj(swAggA)}`, swStObj(swAggA), "network");
+      svg += nodeSvg(392, 276, 240, 64, `${swAggB ? swAggB.name : "agg-sw-b"} (Fabric B)`, `${swAggB ? swAggB.ip : "10.0.10.61"} · ${swAggB ? swAggB.model : "10G Switch"}`, `待命 · ${swSubObj(swAggB)}`, swStObj(swAggB), "network");
+
+      pveClusterNodes.slice(0, 2).forEach((n, idx) => {
+        const py = pveRowY[idx];
+        const nm = n.node || n.name || `pve-0${idx + 1}`;
+        const ip = n.ip || `10.0.10.${31 + idx}`;
+        const oobBadge = `OOB #${idx + 1}`;
+        const cpuV = n.cpu_usage_pct != null ? n.cpu_usage_pct : n.cpu_pct;
+        const ramV = n.mem_usage_pct != null ? n.mem_usage_pct : n.mem_pct;
+        const vms = (n.vm_running != null) ? `VM ${n.vm_running}` : "";
+        const sub = [cpuV != null ? `CPU ${Number(cpuV).toFixed(1)}%` : "", ramV != null ? `RAM ${Number(ramV).toFixed(0)}%` : "", vms].filter(Boolean).join(" · ");
+        const st = n.status === "offline" ? "critical" : (n.status === "online" || stOf("proxmox") === "ok" ? "ok" : "warning");
+        svg += nodeSvg(cardX, py, cardW, 72, `Proxmox ${nm}`, `${ip} · Server Node`, sub || "雙 10G 網卡", st, "proxmox", false, oobBadge);
+      });
+
+      const synoSt = syno ? (syno.overall_health || (syno.reachable ? "ok" : "critical")) : stOf("hardware");
+      const synoSub = syno && syno.volumes && syno.volumes.length
+        ? `${syno.volumes.map(v => `${v.id} ${v.usage_pct}%`).slice(0, 2).join(" · ")}`
+        : "雙控制器 iSCSI 儲存陣列";
+      svg += nodeSvg(cardX, nasY, cardW, 72, `${syno ? syno.name : "Synology NAS"} (雙控)`, syno ? (syno.ip || "Dual-Ctrl iSCSI") : "Ctrl-A / Ctrl-B iSCSI", synoSub, synoSt, "hardware");
+
+      if (pveStandaloneNodes.length) {
+        const pStd = pveStandaloneNodes[0];
+        const cpuStd = pStd.cpu_usage_pct != null ? `CPU ${Number(pStd.cpu_usage_pct).toFixed(1)}%` : "";
+        const ramStd = pStd.mem_usage_pct != null ? `RAM ${Number(pStd.mem_usage_pct).toFixed(0)}%` : "";
+        const vmStd = pStd.vm_running != null ? `VM ${pStd.vm_running}` : "";
+        const subStd = [cpuStd, ramStd, vmStd].filter(Boolean).join(" · ") || "本機 LVM-Thin 儲存";
+        const stStd = pStd.status === "offline" ? "critical" : "ok";
+        svg += nodeSvg(40, 648, 644, 48, `獨立單機：Proxmox ${pStd.name || "pve-standalone"} (${pStd.ip || "10.0.10.33"})`, `${subStd} ｜ 獨立本機硬碟`, "", stStd, "proxmox", true, "Standalone");
+      }
+
+      // 右欄：VMware vSphere (上下兩排) + 筆直垂直 FC 光纖線 -> FC SAN
+      const drawHosts = esxiHosts.length ? esxiHosts.slice() : [
+        { name: "esxi-01" }, { name: "esxi-02" }, { name: "esxi-03" }, { name: "esxi-04" },
+        { name: "esxi-05" }, { name: "esxi-06" }, { name: "esxi-07" }, { name: "esxi-08" },
+      ];
+      const fcHostIps = new Set(Object.keys(fcByHost));
+      if (!fcHostIps.size) ["esxi-05", "esxi-06", "esxi-07", "esxi-08"].forEach(ip => fcHostIps.add(ip));
+
+      const nonFcHosts = drawHosts.filter(h => !fcHostIps.has(h.name || h.ip));
+      const fcHosts = drawHosts.filter(h => fcHostIps.has(h.name || h.ip));
+      nonFcHosts.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true }));
+      fcHosts.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true }));
+
+      const rInnerX = 742, rInnerW = 656;
+      const topCols = Math.max(1, nonFcHosts.length);
+      const botCols = Math.max(1, fcHosts.length);
+      const topW = Math.min(155, Math.floor((rInnerW - (topCols - 1) * 12) / topCols));
+      const botW = Math.min(155, Math.floor((rInnerW - (botCols - 1) * 12) / botCols));
+
+      svg += `<text x="742" y="294" fill="#94a3b8" font-size="10.2" font-weight="600">本機儲存主機（無 FC 光纖）</text>`;
+      svg += `<text x="742" y="400" fill="#fcd34d" font-size="10.2" font-weight="600">FC SAN 光纖主機（垂直直連 Dell MD3820f）</text>`;
+
+      const mdY = 562;
+      const fcLineCount = fcHosts.reduce((acc, h) => acc + Math.max(1, (fcByHost[h.name || h.ip] || []).length), 0);
+      fcHosts.forEach((h, i) => {
+        const hname = h.name || h.ip || "";
+        const hx = rInnerX + i * (botW + 12);
+        const hbas = fcByHost[hname] || [];
+        const lines = hbas.length ? hbas : [{ device: "FC", status: "online", speed_gb: 8 }];
+        lines.forEach((hb, j) => {
+          const sx = hx + (botW / (lines.length + 1)) * (j + 1);
+          const isUp = String(hb.status || "").toLowerCase() === "online";
+          const col = isUp ? "#f59e0b" : "#ef4444";
+          const spd = hb.speed_gb ? `${hb.speed_gb}G` : "FC";
+          const ctrlMatch = String(hb.target_summary || "").match(/Ctrl\s*\d+\s*Port\s*\d+/i);
+          const ctrlTag = ctrlMatch ? `→ ${ctrlMatch[0].replace("Port ", "P")}` : "";
+          const lbl = isUp ? `${spd} · ${hb.device || "FC"}` : `斷線 ${hb.device || ""}`;
+          svg += edgeLine(sx, 476, sx, mdY, col, isUp ? 3.0 : 2.2, lbl, isUp ? "" : "5 4", isUp, false, isUp ? ctrlTag : "", 0.5);
+        });
+      });
+
+      function drawEsxi(h, ex, ey, ew) {
+        const hname = h.name || h.ip || "ESXi";
+        const hasAlert = vsAlerts.some(a => !a.muted && a.severity === "critical" && ((a.target || "").includes(hname) || (a.title || "").includes(hname)));
+        const hst = (h.connection_state && h.connection_state !== "connected") ? "critical"
+          : (hasAlert || badCimc.has(hname) ? "critical" : (h.overall_status === "yellow" ? "warning" : (vsD ? "ok" : "unknown")));
+        const cpuV = h.cpu_usage_pct != null ? h.cpu_usage_pct : h.cpu_pct;
+        const vmV = h.vm_powered_on != null ? h.vm_powered_on : (h.vm_running_count ?? h.vm_count);
+        const info = (cpuV != null || vmV != null) ? `${cpuV != null ? `CPU ${Number(cpuV).toFixed(1)}%` : ""}${cpuV != null && vmV != null ? " · " : ""}${vmV != null ? `VM ${vmV}` : ""}` : "ESXi Host";
+        const tag = hasAlert ? "⚠ CIMC/硬體告警" : info;
+        return nodeSvg(ex, ey, ew, 64, hname, h.ip || "", tag, hst, "vsphere");
+      }
+      nonFcHosts.forEach((h, i) => { svg += drawEsxi(h, rInnerX + i * (topW + 12), 306, topW); });
+      fcHosts.forEach((h, i) => { svg += drawEsxi(h, rInnerX + i * (botW + 12), 412, botW); });
+
+      const mdHealthRaw = md ? String(md.health_status || md.overall_health || md.status || "") : "";
+      const mdSt = md ? (mdHealthRaw.toLowerCase().includes("optimal") || mdHealthRaw.toLowerCase() === "ok" ? "ok" : (mdHealthRaw ? "warning" : "unknown")) : "unknown";
+      const unusedNote = fcUnusedPorts > 0 ? `（另有 ${fcUnusedPorts} 個空埠未插線）` : "";
+      const mdSub = md ? `狀態：${mdHealthRaw || "-"} ｜ ${fcLineCount} 條在線 FC 光纖${unusedNote}` : `${fcLineCount} 條在線 FC 光纖${unusedNote}`;
+      svg += nodeSvg(rInnerX, mdY, rInnerW, 72, "Dell MD3820f (FC SAN 儲存陣列)", "SMcli 唯讀監控 ｜ Datastore 共享 LUN", mdSub, mdSt, "hardware");
+
+      const hwOobVal = (sysMap.hardware && sysMap.hardware.metrics && sysMap.hardware.metrics[0]) ? sysMap.hardware.metrics[0].value : "Cisco IMC / iDRAC / iRMC";
+      const hwDiskVal = (sysMap.hardware && sysMap.hardware.metrics && sysMap.hardware.metrics[2]) ? sysMap.hardware.metrics[2].value : "";
+      svg += nodeSvg(rInnerX, 648, rInnerW, 48, `帶外硬體健康：${hwOobVal}${hwDiskVal ? ` · 硬碟 ${hwDiskVal}` : ""}`, "點擊進入 Cisco IMC / Dell iDRAC / Fujitsu iRMC / SA3400D 戰情室", "", stOf("hardware"), "hardware");
+
+      // L1 節點
+      svg += nodeSvg(370, 24, 220, 64, "FortiWAN", "Multi-WAN Gateway", fwRate || (sysMap.fortiwan ? (sysMap.fortiwan.metrics[1] || {}).value || "" : "邊界流量與資安"), stOf("fortiwan"), "fortiwan");
+      svg += nodeSvg(615, 24, 210, 64, "Cisco ASA VPN", "VPN Gateway", (sysMap.asa ? (sysMap.asa.metrics[0] || {}).value || "" : "在線連線監控"), stOf("asa"), "asa");
+      svg += nodeSvg(860, 24, 220, 64, "Guest 與關鍵服務", "關鍵主機與 Port 探活", (sysMap.guests ? (sysMap.guests.metrics[0] || {}).value || "" : "HTTP / Port / 憑證"), stOf("guests"), "guests");
+
+      // L2 節點
+      svg += nodeSvg(50, 130, 210, 66, "Access Switch A", "CDP Discovery", "CDP 探索發現 (未納管)", "unknown", "network", true);
+      svg += nodeSvg(490, 130, 230, 66, swCore ? swCore.name : "core-sw-01", `${swCore ? swCore.ip : "10.0.10.254"} · ${swCore ? swCore.model : "L3 Core"}`, swSubObj(swCore), swStObj(swCore), "network");
+      svg += nodeSvg(900, 130, 210, 66, swDist ? swDist.name : "dist-sw-01", `${swDist ? swDist.ip : "10.0.10.20"} · ${swDist ? swDist.model : "Distribution"}`, swSubObj(swDist), swStObj(swDist), "network");
+      svg += nodeSvg(1200, 130, 200, 66, swAccess ? swAccess.name : "access-sw-02", `${swAccess ? swAccess.ip : "10.0.10.240"} · ICMP`, swSubObj(swAccess), swStObj(swAccess), "network", true);
+
+      svg += `</svg>`;
+      canvas.innerHTML = svg;
+      document.getElementById("topoUpdated").textContent = `最後更新：${new Date().toLocaleTimeString("zh-TW", { hour12: false })}（Cisco CVD 4 層單螢幕架構圖 · 每 30 秒同步）`;
+    }
+
+    document.getElementById("topoRefreshBtn").addEventListener("click", loadFullTopology);
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      loadSummary();
+      if (currentView === "topology") {
+        loadFullTopology();
+      } else if (currentView !== "overview") {
+        const fr = document.getElementById("frame-" + currentView);
+        if (fr) fr.setAttribute("src", fr.dataset.src);
+      }
+    });
+
+    function syncFromHash() {
+      const h = (window.location.hash || "").replace(/^#/, "");
+      switchView(VALID_VIEWS.includes(h) ? h : "overview", false);
+    }
+
+    window.addEventListener("popstate", syncFromHash);
+    window.addEventListener("hashchange", syncFromHash);
+
+    const initHash = (window.location.hash || "").replace(/^#/, "");
+    switchView(VALID_VIEWS.includes(initHash) ? initHash : "overview", false);
+    loadSummary();
+    setInterval(() => {
+      loadSummary();
+      if (currentView === "topology") loadFullTopology();
+    }, 30000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guest VM 與關鍵業務服務存活戰情室</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-alt: #162033; --border: #334155;
+      --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.45; }
+    header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 11px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    h1 { margin: 0; font-size: 17px; color: #f8fafc; }
+    main { max-width: 97vw; margin: 0 auto; padding: 16px 20px 48px; }
+
+    .btn { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 11px; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: all 0.15s; white-space: nowrap; }
+    .btn:hover { border-color: var(--accent); background: #273449; color: #fff; }
+    .btn.active { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.65); color: #7dd3fc; font-weight: 600; }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-warn { background: rgba(234,179,8,0.18); border-color: rgba(234,179,8,0.5); color: #fde047; }
+    .btn-sm { padding: 3px 8px; font-size: 11.5px; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .badge-ok { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .badge-warn { background: rgba(234,179,8,0.18); color: #facc15; border: 1px solid rgba(234,179,8,0.4); }
+    .badge-err { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .badge-info { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .badge-purple { background: rgba(168,85,247,0.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+    .badge-muted { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.28); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 960px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .kpi-lbl { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 21px; font-weight: 700; color: #f8fafc; margin-top: 3px; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 15px 16px; margin-bottom: 16px; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; color: #f8fafc; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    .search-input {
+      background: var(--panel-alt); border: 1px solid var(--border); color: var(--text);
+      padding: 5px 10px; border-radius: 6px; font-size: 12.5px; min-width: 190px;
+    }
+    .search-input:focus { outline: none; border-color: var(--accent); }
+
+    .http-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+    @media (max-width: 1280px) { .http-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .http-grid { grid-template-columns: 1fr; } }
+
+    .http-card {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 9px; padding: 12px 13px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    }
+    .http-card.crit { border-color: rgba(239,68,68,0.65); background: rgba(239,68,68,0.06); }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; padding: 2px 7px; border-radius: 5px; margin: 1px 3px 1px 0; white-space: nowrap;
+    }
+    .chip-ok { background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .chip-bad { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.55); font-weight: 700; }
+    .chip-muted { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.28); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: var(--panel-alt); color: var(--muted); font-size: 12px; white-space: nowrap; }
+    tr.row-crit { background: rgba(239,68,68,0.08); }
+    tr.row-ignored { opacity: 0.58; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .empty { text-align: center; color: var(--muted); padding: 22px; }
+    .maint-banner {
+      background: rgba(234,179,8,0.16); border: 1px solid rgba(234,179,8,0.5); color: #fde047;
+      padding: 10px 14px; border-radius: 9px; margin-bottom: 14px; display: none; justify-content: space-between; align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h1 id="siteTitle">Guest VM 與關鍵業務服務存活戰情室</h1>
+      <span id="metaTime" class="badge badge-muted">載入中...</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-warn" id="globalMaintBtn" title="全站 Guest 進入 1 小時維護視窗（Windows Update 重啟不發紅燈）">🛡️ 全站維護 1h</button>
+      <a class="btn" href="/metrics" target="_blank">Prometheus /metrics</a>
+      <button class="btn btn-primary" id="pollNowBtn">立即探測</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="maint-banner" id="maintBanner">
+      <span id="maintBannerText">🛡️ 目前處於全站維護視窗中，期間重開機或停機不發送 Telegram 紅燈。</span>
+      <button class="btn btn-sm" id="cancelMaintBtn">結束維護模式</button>
+    </div>
+
+    <!-- KPI 區塊 -->
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <!-- 即時告警區塊 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">即時存活、服務與憑證告警（含宿主機連坐折疊 & 死前最後遺言）</h2>
+        <span id="alertCountBadge" class="badge badge-muted">-</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>等級</th><th>類別</th><th>目標</th><th>標題與死因診斷</th><th>操作</th></tr>
+          </thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- HTTP / HTTPS 業務網站與 TLS 憑證探測 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">對外官網、內部業務 Web 與 HTTPS 憑證到期監控</h2>
+        <span id="httpBadge" class="badge badge-muted">-</span>
+      </div>
+      <div class="http-grid" id="httpGrid"></div>
+    </div>
+
+    <!-- 全機房 Guest VM 智慧存活清單 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">全機房 Guest VM 智慧存活與關鍵服務埠基準表（Proxmox + vSphere 自動同步）</h2>
+        <div class="filter-bar">
+          <input type="text" class="search-input" id="searchBox" placeholder="搜尋 VM 名稱 / IP / 宿主機..." />
+          <div id="filterBtns" style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn active" data-filter="monitored">納管中</button>
+            <button class="btn" data-filter="all">全部 (含關機)</button>
+            <button class="btn" data-filter="proxmox">Proxmox</button>
+            <button class="btn" data-filter="vsphere">vSphere</button>
+            <button class="btn" data-filter="issues">僅異常</button>
+          </div>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>健康狀態</th>
+              <th>平台 / 宿主機</th>
+              <th>VM 名稱</th>
+              <th>IP 位址 (來源)</th>
+              <th>網路 Ping</th>
+              <th>關鍵服務 Port</th>
+              <th>Agent / Tools</th>
+              <th>Uptime / 資源快照</th>
+              <th>基準與維護操作</th>
+            </tr>
+          </thead>
+          <tbody id="guestsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let latestSnap = null;
+    let currentFilter = "monitored";
+    let searchKeyword = "";
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function fmtUptime(sec) {
+      if (!sec || sec <= 0) return "-";
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (d > 0) return `${d}天 ${h}時`;
+      if (h > 0) return `${h}時 ${m}分`;
+      return `${m}分`;
+    }
+
+    function fmtLocalTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString("zh-TW", { hour12: false });
+    }
+
+    function healthBadge(st, diag) {
+      if (st === "critical") return `<span class="badge badge-err">🔴 ${esc(diag || "嚴重異常")}</span>`;
+      if (st === "warning") return `<span class="badge badge-warn">🟡 ${esc(diag || "警告")}</span>`;
+      if (st === "maintenance") return `<span class="badge badge-purple">🛡️ ${esc(diag || "維護中")}</span>`;
+      if (st === "ignored") return `<span class="badge badge-muted">⏸️ 預期關機</span>`;
+      return `<span class="badge badge-ok">🟢 ${esc(diag || "正常")}</span>`;
+    }
+
+    function ipSourceLabel(src) {
+      if (src === "arp_mac") return '<span class="badge badge-purple" title="免裝 Agent！由 Proxmox 網卡 MAC 自動對照二層 ARP 反查取得">ARP 自動反查</span>';
+      if (src === "override") return '<span class="badge badge-info">手動指定</span>';
+      if (src === "agent") return '<span class="badge badge-muted">Agent</span>';
+      if (src === "cache") return '<span class="badge badge-muted">快取</span>';
+      return "";
+    }
+
+    function renderAll() {
+      if (!latestSnap) return;
+      const s = latestSnap.summary || {};
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      // Global maintenance banner
+      const gMaint = latestSnap.global_maintenance_until_ts || 0;
+      const banner = document.getElementById("maintBanner");
+      if (gMaint > nowSec) {
+        const leftMin = Math.ceil((gMaint - nowSec) / 60);
+        document.getElementById("maintBannerText").textContent =
+          `🛡️ 目前處於「全站維護視窗」（剩餘約 ${leftMin} 分鐘），期間 VM 重開機或停機不觸發未靜音紅燈告警。`;
+        banner.style.display = "flex";
+      } else {
+        banner.style.display = "none";
+      }
+
+      // KPIs
+      const minCert = s.min_cert_days != null ? `${s.min_cert_days} 天` : "-";
+      document.getElementById("kpiRow").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-lbl">納管預期運行 VM</div>
+          <div class="kpi-val" style="color:${(s.guests_down || 0) > 0 ? '#f87171' : '#4ade80'};">${s.guests_healthy ?? 0} / ${s.guests_monitored ?? 0}</div>
+          <div class="kpi-sub">總 VM 數 ${s.guests_total ?? 0} 台 ｜ 已掌握 IP ${s.guests_with_ip ?? 0} 台</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">關鍵業務服務 Port (SQL / Web / AD)</div>
+          <div class="kpi-val">${s.ports_ok ?? 0} / ${s.ports_total ?? 0}</div>
+          <div class="kpi-sub">非同步 TCP 三向握手即時驗證</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">HTTP / HTTPS 網站與業務端點</div>
+          <div class="kpi-val" style="color:${(s.http_ok === s.http_total) ? '#4ade80' : '#f87171'};">${s.http_ok ?? 0} / ${s.http_total ?? 0}</div>
+          <div class="kpi-sub">狀態碼、回應延遲與關鍵字探活</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">最短 HTTPS 憑證剩餘效期</div>
+          <div class="kpi-val" style="color:${(s.min_cert_days != null && s.min_cert_days <= 14) ? '#facc15' : '#38bdf8'};">${minCert}</div>
+          <div class="kpi-sub">&lt; 30 天黃燈提醒 ｜ &lt; 7 天紅燈告警</div>
+        </div>
+      `;
+
+      // Alerts
+      const alerts = latestSnap.alerts || [];
+      const activeCnt = alerts.filter(a => !a.muted).length;
+      document.getElementById("alertCountBadge").className = activeCnt > 0 ? "badge badge-err" : "badge badge-ok";
+      document.getElementById("alertCountBadge").textContent = activeCnt > 0 ? `未靜音 ${activeCnt} 筆` : "0 異常";
+
+      document.getElementById("alertsBody").innerHTML = alerts.map(a => `
+        <tr style="${a.muted ? 'opacity:0.5;' : ''}">
+          <td>${a.severity === "critical" ? '<span class="badge badge-err">嚴重</span>' : '<span class="badge badge-warn">警告</span>'}</td>
+          <td class="mono">${esc(a.category)}</td>
+          <td class="mono">${esc(a.target)}</td>
+          <td>
+            <strong>${esc(a.title)}</strong> ${a.muted ? '<span class="badge badge-muted">已靜音/維護</span>' : ''}
+            <div style="font-size:12px;color:var(--muted);">${esc(a.message)}</div>
+            ${a.recommendation ? `<div style="font-size:11.5px;color:#7dd3fc;margin-top:2px;">💡 ${esc(a.recommendation)}</div>` : ''}
+          </td>
+          <td>
+            ${a.muted
+              ? `<button class="btn btn-sm js-unmute" data-alert-key="${esc(a.alert_key)}">解除靜音</button>`
+              : `<button class="btn btn-sm js-mute" data-alert-key="${esc(a.alert_key)}">靜音 24h</button>`}
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">🎉 目前所有納管 Guest VM、業務服務埠與 HTTPS 憑證均健康正常！</td></tr>';
+
+      // HTTP Checks
+      const httpsList = latestSnap.http_checks || [];
+      document.getElementById("httpBadge").textContent = `${s.http_ok ?? 0}/${httpsList.length} 正常`;
+      document.getElementById("httpGrid").innerHTML = httpsList.map(h => {
+        let certBadge = "";
+        if (h.verify_tls_expiry && h.cert_days_remaining != null) {
+          const cls = h.cert_days_remaining <= 7 ? "badge-err" : (h.cert_days_remaining <= 30 ? "badge-warn" : "badge-info");
+          certBadge = `<span class="badge ${cls}">🔒 憑證 ${h.cert_days_remaining} 天</span>`;
+        }
+        return `
+          <div class="http-card ${h.ok ? '' : 'crit'}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+              <strong>${esc(h.name)}</strong>
+              ${h.ok ? `<span class="badge badge-ok">HTTP ${h.status_code}</span>` : `<span class="badge badge-err">異常 ${h.status_code || ''}</span>`}
+            </div>
+            <div class="mono" style="color:var(--muted);word-break:break-all;">${esc(h.host_header ? h.url + " (Host: " + h.host_header + ")" : h.url)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px;">
+              <span style="font-size:12px;color:#cbd5e1;">延遲：<strong>${h.latency_ms != null ? h.latency_ms + " ms" : "-"}</strong></span>
+              ${certBadge}
+            </div>
+            ${h.error ? `<div style="font-size:11.5px;color:#fca5a5;">${esc(h.error)}</div>` : ""}
+          </div>
+        `;
+      }).join("") || '<div class="empty">尚未設定 HTTP 探測目標</div>';
+
+      // Guests Table
+      const kw = searchKeyword.trim().toLowerCase();
+      const guests = (latestSnap.guests || []).filter(g => {
+        if (currentFilter === "monitored" && !g.expected_running) return false;
+        if (currentFilter === "proxmox" && g.platform !== "proxmox") return false;
+        if (currentFilter === "vsphere" && g.platform !== "vsphere") return false;
+        if (currentFilter === "issues" && !["critical", "warning"].includes(g.overall_health)) return false;
+        if (kw) {
+          const hay = `${g.name} ${g.ip} ${g.host} ${g.platform} ${g.diagnosis}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("guestsBody").innerHTML = guests.map(g => {
+        const platBadge = g.platform === "proxmox"
+          ? `<span class="badge badge-purple">PVE</span>`
+          : `<span class="badge badge-info">vSphere</span>`;
+
+        let pingHtml = '<span class="chip chip-muted">停用</span>';
+        if (g.expected_running && g.power_state === "running") {
+          if (!g.ip) pingHtml = '<span class="chip chip-muted">無 IP</span>';
+          else if (!g.ping_enabled) pingHtml = '<span class="chip chip-muted">ICMP 略過 (僅測 Port)</span>';
+          else if (g.ping_ok === true) pingHtml = `<span class="chip chip-ok">✓ ${g.ping_ms ?? '<1'} ms</span>`;
+          else if (g.ping_ok === false) pingHtml = `<span class="chip chip-bad">✗ 超時</span>`;
+        } else {
+          pingHtml = '<span class="chip chip-muted">-</span>';
+        }
+
+        const portsHtml = (g.tcp_results || []).length > 0
+          ? g.tcp_results.map(p => p.ok
+              ? `<span class="chip chip-ok">${esc(p.label)}:${p.port} (${p.latency_ms}ms)</span>`
+              : `<span class="chip chip-bad">✗ ${esc(p.label)}:${p.port}</span>`
+            ).join("")
+          : '<span style="color:var(--muted);font-size:12px;">-</span>';
+
+        const agentCls = g.agent_ok === true ? "chip-ok" : (g.agent_ok === false ? "chip-bad" : "chip-muted");
+        const inMaint = (g.maintenance_until_ts || 0) > nowSec;
+
+        return `
+          <tr class="${g.overall_health === 'critical' ? 'row-crit' : (!g.expected_running ? 'row-ignored' : '')}">
+            <td>${healthBadge(g.overall_health, g.diagnosis)}</td>
+            <td>${platBadge} <span class="mono">${esc(g.host)}</span></td>
+            <td><strong>${esc(g.name)}</strong></td>
+            <td class="mono">${g.ip ? esc(g.ip) : '<span style="color:var(--muted)">-</span>'} ${ipSourceLabel(g.ip_source)}</td>
+            <td>${pingHtml}</td>
+            <td>${portsHtml}</td>
+            <td><span class="chip ${agentCls}">${esc(g.agent_label || "-")}</span></td>
+            <td style="font-size:12px;">
+              <div>Up: <strong>${fmtUptime(g.uptime_seconds)}</strong></div>
+              <div style="color:var(--muted);font-size:11.5px;">${esc(g.last_good_metrics || "-")}</div>
+            </td>
+            <td style="white-space:nowrap;">
+              ${g.expected_running
+                ? `<button class="btn btn-sm js-maint" data-guest-key="${esc(g.guest_key)}" data-min="${inMaint ? 0 : 60}">${inMaint ? '取消維護' : '維護 1h'}</button>
+                   <button class="btn btn-sm js-exp" data-guest-key="${esc(g.guest_key)}" data-exp="0" title="計畫性停機時點擊，不再發關機告警">設預期關機</button>`
+                : `<button class="btn btn-sm btn-primary js-exp" data-guest-key="${esc(g.guest_key)}" data-exp="1">納入存活監控</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("") || '<tr><td colspan="9" class="empty">無符合篩選條件的 Guest VM</td></tr>';
+    }
+
+    async function loadOverview() {
+      try {
+        const resp = await fetch("/api/overview");
+        const data = await resp.json();
+        if (data.site_name) document.getElementById("siteTitle").textContent = data.site_name;
+        latestSnap = data.snapshot;
+        if (latestSnap) {
+          document.getElementById("metaTime").textContent = "上次探測：" + fmtLocalTime(latestSnap.collected_at);
+          renderAll();
+        }
+      } catch (err) {
+        document.getElementById("metaTime").textContent = "載入失敗：" + err.message;
+      }
+    }
+
+    document.getElementById("pollNowBtn").addEventListener("click", async function() {
+      this.disabled = true; this.textContent = "探測中...";
+      try {
+        await fetch("/api/poll-now", { method: "POST" });
+        await loadOverview();
+      } finally {
+        this.disabled = false; this.textContent = "立即探測";
+      }
+    });
+
+    document.getElementById("globalMaintBtn").addEventListener("click", async () => {
+      await fetch("/api/guests/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guest_key: "__all__", minutes: 60 })
+      });
+      await loadOverview();
+    });
+
+    document.getElementById("cancelMaintBtn").addEventListener("click", async () => {
+      await fetch("/api/guests/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guest_key: "__all__", minutes: 0 })
+      });
+      await loadOverview();
+    });
+
+    document.getElementById("searchBox").addEventListener("input", e => {
+      searchKeyword = e.target.value || "";
+      renderAll();
+    });
+
+    document.querySelectorAll("#filterBtns .btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#filterBtns .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderAll();
+      });
+    });
+
+    document.body.addEventListener("click", async e => {
+      const muteBtn = e.target.closest(".js-mute");
+      if (muteBtn) {
+        await fetch("/api/alerts/mute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ alert_key: muteBtn.dataset.alertKey, hours: 24 })
+        });
+        await loadOverview();
+        return;
+      }
+      const unmuteBtn = e.target.closest(".js-unmute");
+      if (unmuteBtn) {
+        await fetch("/api/alerts/unmute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ alert_key: unmuteBtn.dataset.alertKey })
+        });
+        await loadOverview();
+        return;
+      }
+      const expBtn = e.target.closest(".js-exp");
+      if (expBtn) {
+        await fetch("/api/guests/expected", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guest_key: expBtn.dataset.guestKey, expected_running: expBtn.dataset.exp === "1" })
+        });
+        await loadOverview();
+        return;
+      }
+      const maintBtn = e.target.closest(".js-maint");
+      if (maintBtn) {
+        await fetch("/api/guests/maintenance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guest_key: maintBtn.dataset.guestKey, minutes: parseInt(maintBtn.dataset.min, 10) })
+        });
+        await loadOverview();
+      }
+    });
+
+    loadOverview();
+    setInterval(loadOverview, 30000);
+  </script>
+</body>
+</html>

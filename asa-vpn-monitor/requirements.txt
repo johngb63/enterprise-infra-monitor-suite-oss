@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pyyaml>=6.0.2
+netmiko>=4.4.0
+paramiko==3.5.1
+prometheus-client>=0.21.0
+# SNMP 為可選功能（若啟用 SNMP 輪詢請取消註解或另行安裝）
+# pysnmp>=7.1.0

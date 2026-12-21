@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cisco ASA 5525-X VPN 即時監控儀表板</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(234, 179, 8, 0.18); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn, select, input[type="text"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #273449; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+
+    main {
+      max-width: 96vw;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .kpi-value { font-size: 28px; font-weight: 700; color: #f8fafc; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .filters input[type="text"] { min-width: 260px; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      table-layout: auto;
+    }
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .nowrap { white-space: nowrap; }
+    .sub-line { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .proto-cell { max-width: 240px; white-space: normal; word-break: break-word; font-size: 12px; line-height: 1.35; }
+    th {
+      background: var(--panel-alt);
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.15s, background 0.15s;
+    }
+    th.sortable:hover {
+      color: #f8fafc;
+      background: #1f2d47;
+    }
+    th.sortable.sort-active {
+      color: var(--accent);
+    }
+    .sort-arrow {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 11px;
+      opacity: 0.45;
+    }
+    th.sortable.sort-active .sort-arrow {
+      opacity: 1;
+      color: var(--accent);
+    }
+    .filter-link {
+      cursor: pointer;
+      text-decoration: underline dotted rgba(56, 189, 248, 0.55);
+      text-underline-offset: 3px;
+    }
+    .filter-link:hover {
+      color: #7dd3fc;
+      text-decoration: underline solid #38bdf8;
+    }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
+    tr.clickable { cursor: pointer; }
+    tr.detail-row td {
+      background: #111b2e;
+      white-space: normal;
+      padding: 12px 16px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px 18px;
+      font-size: 12px;
+    }
+    .detail-grid span.k { color: var(--muted); margin-right: 6px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .ip-highlight { color: #38bdf8; font-weight: 600; }
+    .danger-row { background: rgba(239, 68, 68, 0.1) !important; }
+    .wrap-cell { white-space: normal; max-width: 460px; word-break: break-all; }
+    .empty { text-align: center; color: var(--muted); padding: 28px; }
+    #trend-svg { width: 100%; height: 150px; display: block; }
+    .portal-bar { background: #0b1120; border-bottom: 1px solid var(--border); padding: 6px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+    .portal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .portal-title { color: var(--muted); font-weight: 600; margin-right: 6px; }
+    .portal-link { color: #cbd5e1; text-decoration: none; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; background: rgba(30, 41, 59, 0.65); transition: all 0.15s; }
+    .portal-link:hover { border-color: var(--accent); color: #fff; background: rgba(56, 189, 248, 0.14); }
+    .portal-link.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #7dd3fc; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="portal-bar">
+    <div class="portal-nav" id="portal-nav">
+      <span class="portal-title">維運戰情室切換：</span>
+      <a class="portal-link active" href="#">Cisco ASA VPN</a>
+      <a class="portal-link" data-port="8081" href="http://127.0.0.1:8081" target="_blank" rel="noopener">FortiWAN 流量/資安</a>
+      <a class="portal-link" data-port="8082" href="http://127.0.0.1:8082" target="_blank" rel="noopener">Proxmox VE Cluster</a>
+      <a class="portal-link" data-port="8083" href="http://127.0.0.1:8083" target="_blank" rel="noopener">VMware vSphere 6.5</a>
+    </div>
+  </div>
+  <script>
+    (function(){
+      const h = window.location.hostname || "127.0.0.1";
+      const proto = window.location.protocol || "http:";
+      document.querySelectorAll("#portal-nav a[data-port]").forEach(a => {
+        a.href = `${proto}//${h}:${a.dataset.port}`;
+      });
+    })();
+  </script>
+  <header>
+    <div class="brand">
+      <h1>Cisco ASA 5525-X VPN 監控中心</h1>
+      <span id="status-badge" class="badge badge-info">載入中...</span>
+      <span id="demo-badge" class="badge badge-purple" style="display:none;">離線模擬模式</span>
+    </div>
+    <div class="toolbar">
+      <select id="refresh-select" title="自動重新整理間隔">
+        <option value="10000">每 10 秒更新</option>
+        <option value="30000" selected>每 30 秒更新</option>
+        <option value="60000">每 60 秒更新</option>
+        <option value="0">手動更新</option>
+      </select>
+      <button class="btn btn-primary" id="btn-poll-now">立即抓取 ASA</button>
+      <a class="btn" href="/api/export/sessions.csv">匯出 CSV</a>
+      <a class="btn" href="/api/export/sessions.json" target="_blank">匯出 JSON</a>
+      <a class="btn" href="/metrics" target="_blank">Prometheus</a>
+      <a class="btn" href="/api/zabbix/stats" target="_blank">Zabbix JSON</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta-bar">
+      <div>設備：<strong id="meta-device">-</strong> (<span id="meta-host" class="mono">-</span>)</div>
+      <div>最後抓取：<strong id="meta-time">-</strong></div>
+      <div>Syslog 監聽：<strong id="meta-syslog">-</strong></div>
+      <div id="meta-error" style="color:#f87171;"></div>
+    </div>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">目前總線上 VPN 數</div>
+        <div class="kpi-value" id="kpi-total">0</div>
+        <div class="kpi-sub" id="kpi-breakdown">AnyConnect 0 / L2L 0 / 其他 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">不重複來源公網 IP 數</div>
+        <div class="kpi-value" id="kpi-unique-ips">0</div>
+        <div class="kpi-sub">目前線上作用中的外部來源 IP</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">線上累計流量（TX / RX）</div>
+        <div class="kpi-value" id="kpi-traffic" style="font-size:22px;">0 B</div>
+        <div class="kpi-sub" id="kpi-traffic-sub">TX 0 B ｜ RX 0 B</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">24h 認證／IKE 失敗次數</div>
+        <div class="kpi-value" id="kpi-fails">0</div>
+        <div class="kpi-sub" id="kpi-bruteforce">疑似暴力破解來源 IP：0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">IPsec SA 加解密錯誤數</div>
+        <div class="kpi-value" id="kpi-sa-errors">0</div>
+        <div class="kpi-sub" id="kpi-sa-count">監控中 IPsec SA：0 條</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">24 小時 VPN 線上人數趨勢</h2>
+        <span style="color:var(--muted);font-size:12px;">藍線：總連線數 ｜ 綠線：AnyConnect ｜ 紫線：Site-to-Site L2L</span>
+      </div>
+      <svg id="trend-svg" viewBox="0 0 1000 150"></svg>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="sessions">目前線上 VPN 明細</button>
+        <button class="tab" data-tab="intel">來源 IP 情報與暴力破解偵測</button>
+        <button class="tab" data-tab="ipsec">IPsec SA 通道健康度</button>
+        <button class="tab" data-tab="syslog">即時 Syslog 安全事件</button>
+      </div>
+
+      <!-- Tab 1: Active Sessions -->
+      <div id="tab-sessions" class="tab-panel active">
+        <div class="filters">
+          <input type="text" id="sess-search" placeholder="搜尋來源公網 IP、配發 IP、帳號、Group Policy、Client OS..." />
+          <select id="sess-type-filter">
+            <option value="">全部 VPN 類型</option>
+            <option value="anyconnect">AnyConnect / SSL VPN</option>
+            <option value="l2l">Site-to-Site (L2L)</option>
+            <option value="ra-ikev1-ipsec">IPsec IKEv1 RA</option>
+            <option value="ra-ikev2-ipsec">IPsec IKEv2 RA</option>
+            <option value="webvpn">Clientless WebVPN</option>
+          </select>
+          <span style="color:var(--muted);font-size:12px;">點擊任一列可展開完整加密／Client／Port 明細</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-table="sessions" data-key="session_type">類型<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="username">帳號 / Peer<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="public_ip">來源公網 IP<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="assigned_ip">配發內網 IP<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="group_policy">Group / Tunnel<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="protocol">協定<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="traffic">流量 (TX / RX)<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="duration">連線時長<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="sessions" data-key="login_time">登入時間 / Client<span class="sort-arrow">⇅</span></th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Source IP Intel -->
+      <div id="tab-intel" class="tab-panel">
+        <div class="filters">
+          <input type="text" id="intel-search" placeholder="搜尋來源公網 IP 或帳號..." />
+          <label style="font-size:13px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="intel-only-fail" /> 只看有登入失敗紀錄的來源 IP
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-table="intel" data-key="risk">風險狀態<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="source_ip">來源公網 IP<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="fail_recent">近視窗失敗數<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="fail_24h">24h 失敗數<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="success_24h">24h 成功數<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="unique_users">關聯帳號數<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="users">帳號清單<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="vpn_types">VPN 類型<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="intel" data-key="last_seen">最後活動時間<span class="sort-arrow">⇅</span></th>
+              </tr>
+            </thead>
+            <tbody id="intel-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: IPsec SA -->
+      <div id="tab-ipsec" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-table="ipsec" data-key="interface">介面<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="crypto_map_tag">Crypto Map<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="peer_ip">對端 Peer IP<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="local_ident">本端加密子網 (Local)<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="remote_ident">遠端加密子網 (Remote)<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="pkts_encaps">Encaps 封包<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="pkts_decaps">Decaps 封包<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="send_errors">Send 錯誤<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="ipsec" data-key="recv_errors">Recv 錯誤<span class="sort-arrow">⇅</span></th>
+                <th>Inbound / Outbound SPI</th>
+              </tr>
+            </thead>
+            <tbody id="ipsec-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 4: Syslog -->
+      <div id="tab-syslog" class="tab-panel">
+        <div class="filters">
+          <input type="text" id="syslog-ip" placeholder="篩選來源 IP..." style="min-width:180px;" />
+          <input type="text" id="syslog-user" placeholder="篩選帳號..." style="min-width:150px;" />
+          <select id="syslog-type">
+            <option value="">全部事件類型</option>
+            <option value="auth_failure">認證失敗 (auth_failure)</option>
+            <option value="ike_failure">IKE 協商失敗 (ike_failure)</option>
+            <option value="login_success">登入成功 (login_success)</option>
+            <option value="disconnect">斷線 (disconnect)</option>
+            <option value="tunnel_up">Tunnel 建立 (tunnel_up)</option>
+            <option value="tunnel_down">Tunnel 中斷 (tunnel_down)</option>
+            <option value="ike_rekey">金鑰更新 (ike_rekey)</option>
+            <option value="ike_probe">無效探測封包 (ike_probe)</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="syslog-hide-noise" checked />
+            隱藏常態雜訊（Rekey / 無效探測）
+          </label>
+          <button class="btn btn-primary" id="btn-syslog-reload">套用篩選</button>
+          <button class="btn" id="btn-syslog-clear">清除篩選</button>
+          <span id="syslog-count" style="color:var(--muted);font-size:12px;">點欄位標題可排序歸類，點 IP／帳號可快速篩選</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable sort-active" data-table="syslog" data-key="timestamp">時間<span class="sort-arrow">▼</span></th>
+                <th class="sortable" data-table="syslog" data-key="asa_msg_id">ASA ID<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="syslog" data-key="event_type">事件類型<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="syslog" data-key="source_ip">來源公網 IP<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="syslog" data-key="username">帳號<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="syslog" data-key="tunnel_group">Tunnel Group<span class="sort-arrow">⇅</span></th>
+                <th class="sortable" data-table="syslog" data-key="reason">說明 / 原因<span class="sort-arrow">⇅</span></th>
+              </tr>
+            </thead>
+            <tbody id="syslog-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let state = { overview: null, syslog: [] };
+    let refreshTimer = null;
+    const sortState = {
+      sessions: { key: "", dir: 1 },
+      intel: { key: "", dir: -1 },
+      ipsec: { key: "", dir: -1 },
+      syslog: { key: "timestamp", dir: -1 },
+    };
+
+    function ipToNum(ip) {
+      if (!ip) return -1;
+      const parts = String(ip).trim().split(".");
+      if (parts.length !== 4) return -1;
+      const nums = parts.map(Number);
+      if (nums.some(n => isNaN(n) || n < 0 || n > 255)) return -1;
+      return ((nums[0] * 256 + nums[1]) * 256 + nums[2]) * 256 + nums[3];
+    }
+
+    function compareValues(a, b, key) {
+      const ipKeys = new Set(["public_ip", "assigned_ip", "source_ip", "peer_ip"]);
+      if (ipKeys.has(key)) {
+        return ipToNum(a) - ipToNum(b);
+      }
+      if (typeof a === "number" && typeof b === "number") {
+        return a - b;
+      }
+      return String(a ?? "").localeCompare(String(b ?? ""), "zh-Hant", { numeric: true, sensitivity: "base" });
+    }
+
+    function applySort(list, table, valueGetter) {
+      const st = sortState[table];
+      if (!st || !st.key) return list;
+      return [...list].sort((a, b) => {
+        const va = valueGetter(a, st.key);
+        const vb = valueGetter(b, st.key);
+        const primary = compareValues(va, vb, st.key) * st.dir;
+        if (primary !== 0) return primary;
+        // 次要依時間降冪，讓同一 IP／帳號的紀錄依最新到最舊排列
+        const ta = String(a.timestamp || a.last_seen || a.login_time || "");
+        const tb = String(b.timestamp || b.last_seen || b.login_time || "");
+        return tb.localeCompare(ta);
+      });
+    }
+
+    function updateSortIndicators(table) {
+      const st = sortState[table];
+      document.querySelectorAll(`th.sortable[data-table="${table}"]`).forEach(th => {
+        const arrow = th.querySelector(".sort-arrow");
+        if (th.dataset.key === st.key) {
+          th.classList.add("sort-active");
+          if (arrow) arrow.textContent = st.dir === 1 ? "▲" : "▼";
+        } else {
+          th.classList.remove("sort-active");
+          if (arrow) arrow.textContent = "⇅";
+        }
+      });
+    }
+
+    function focusSyslogBy(ip, username) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      const tabBtn = document.querySelector('.tab[data-tab="syslog"]');
+      if (tabBtn) tabBtn.classList.add("active");
+      document.getElementById("tab-syslog").classList.add("active");
+      document.getElementById("syslog-ip").value = ip || "";
+      document.getElementById("syslog-user").value = username || "";
+      loadSyslog();
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function fmtBytes(b) {
+      const n = Number(b || 0);
+      if (n < 1024) return n + " B";
+      const units = ["KB", "MB", "GB", "TB"];
+      let v = n / 1024, i = 0;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return v.toFixed(2) + " " + units[i];
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString("zh-TW", { hour12: false });
+    }
+
+    function typeBadge(t) {
+      const map = {
+        "anyconnect": ["AnyConnect", "badge-info"],
+        "l2l": ["Site-to-Site L2L", "badge-purple"],
+        "ra-ikev1-ipsec": ["IKEv1 RA", "badge-warn"],
+        "ra-ikev2-ipsec": ["IKEv2 RA", "badge-warn"],
+        "webvpn": ["WebVPN", "badge-ok"],
+      };
+      const [label, cls] = map[t] || [t, "badge-info"];
+      return `<span class="badge ${cls}">${esc(label)}</span>`;
+    }
+
+    function classifyDisplayEventType(e) {
+      const reason = String(e.reason || e.raw_message || "");
+      const msgidMatch = reason.match(/msgid=([0-9a-fA-F]+)/i);
+      const isPhase2Rekey = String(e.asa_msg_id || "") === "713120"
+        && /phase 2 completed/i.test(reason)
+        && msgidMatch
+        && parseInt(msgidMatch[1], 16) > 1;
+      if (
+        e.event_type === "ike_rekey"
+        || (e.event_type === "tunnel_up" && (/rekeying\s+phase|\brekey\b/i.test(reason) || isPhase2Rekey))
+      ) {
+        return "ike_rekey";
+      }
+      if (e.event_type === "ike_probe" || (e.event_type === "ike_failure" && /runt isakmp packet discarded|clear text main mode packet with invalid payloads/i.test(reason))) {
+        return "ike_probe";
+      }
+      return e.event_type;
+    }
+
+    function eventBadge(t) {
+      const map = {
+        "login_success": ["登入成功", "badge-ok"],
+        "tunnel_up": ["Tunnel 建立", "badge-ok"],
+        "ike_rekey": ["金鑰更新 (Rekey)", "badge-info"],
+        "ike_probe": ["無效探測封包", "badge-info"],
+        "disconnect": ["已斷線", "badge-info"],
+        "tunnel_down": ["Tunnel 中斷", "badge-warn"],
+        "auth_failure": ["認證失敗", "badge-err"],
+        "ike_failure": ["IKE 失敗", "badge-err"],
+      };
+      const [label, cls] = map[t] || [t, "badge-info"];
+      return `<span class="badge ${cls}">${esc(label)}</span>`;
+    }
+
+    function renderTrend(trends) {
+      const svg = document.getElementById("trend-svg");
+      const fullW = Math.max(520, Math.floor(svg.clientWidth || (svg.parentElement && svg.parentElement.clientWidth - 32) || 1000));
+      const fullH = Math.max(140, Math.floor(svg.clientHeight || 150));
+      svg.setAttribute("viewBox", `0 0 ${fullW} ${fullH}`);
+      if (!trends || trends.length < 2) {
+        svg.innerHTML = `<text x="${fullW / 2}" y="${fullH / 2}" fill="#94a3b8" text-anchor="middle" font-size="13">累積兩筆以上輪詢快照後顯示趨勢曲線</text>`;
+        return;
+      }
+      const maxVal = Math.max(5, ...trends.map(t => t.total_sessions || 0));
+      const padX = 32, padY = 14, w = fullW - padX * 2, h = fullH - padY * 2;
+      const toPoints = key => trends.map((t, i) => {
+        const x = padX + (i / (trends.length - 1)) * w;
+        const y = padY + h - ((t[key] || 0) / maxVal) * h;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      svg.innerHTML = `
+        <line x1="${padX}" y1="${padY}" x2="${fullW-padX}" y2="${padY}" stroke="#334155" stroke-dasharray="4" />
+        <line x1="${padX}" y1="${padY+h}" x2="${fullW-padX}" y2="${padY+h}" stroke="#334155" />
+        <text x="6" y="${padY+6}" fill="#94a3b8" font-size="11">${maxVal}</text>
+        <text x="6" y="${padY+h}" fill="#94a3b8" font-size="11">0</text>
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${toPoints("total_sessions")}" />
+        <polyline fill="none" stroke="#22c55e" stroke-width="2" points="${toPoints("anyconnect_count")}" />
+        <polyline fill="none" stroke="#a855f7" stroke-width="2" points="${toPoints("l2l_count")}" />
+      `;
+    }
+
+    function renderSessions() {
+      const tbody = document.getElementById("sessions-tbody");
+      const snap = state.overview?.snapshot;
+      if (!snap || !snap.sessions || snap.sessions.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">目前沒有作用中的 VPN 連線</td></tr>`;
+        return;
+      }
+      const q = document.getElementById("sess-search").value.trim().toLowerCase();
+      const tf = document.getElementById("sess-type-filter").value;
+
+      const filtered = snap.sessions.filter(s => {
+        if (tf && s.session_type !== tf) return false;
+        if (!q) return true;
+        const hay = [s.username, s.public_ip, s.assigned_ip, s.group_policy, s.tunnel_group, s.client_os, s.client_version, s.protocol].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">無符合篩選條件的 VPN 連線</td></tr>`;
+        return;
+      }
+
+      const sorted = applySort(filtered, "sessions", (s, k) => {
+        if (k === "traffic") return (s.bytes_tx || 0) + (s.bytes_rx || 0);
+        return s[k] || "";
+      });
+
+      tbody.innerHTML = sorted.map((s, idx) => `
+        <tr class="clickable" onclick="toggleDetail('det-${idx}')">
+          <td class="nowrap">${typeBadge(s.session_type)}</td>
+          <td class="nowrap"><strong class="filter-link" title="點擊查看此帳號的 Syslog 紀錄" onclick="event.stopPropagation(); focusSyslogBy('', '${esc(s.username || "")}')">${esc(s.username || "-")}</strong></td>
+          <td class="mono ip-highlight nowrap"><span class="filter-link" title="點擊查看此 IP 的 Syslog 紀錄" onclick="event.stopPropagation(); focusSyslogBy('${esc(s.public_ip || "")}', '')">${esc(s.public_ip || "-")}</span></td>
+          <td class="mono nowrap">${esc(s.assigned_ip || "-")}</td>
+          <td>
+            <div>${esc(s.group_policy || "-")}</div>
+            <span class="sub-line">${esc(s.tunnel_group || "-")}</span>
+          </td>
+          <td class="proto-cell">${esc(s.protocol || "-")}</td>
+          <td class="mono nowrap">
+            <div>↑ ${fmtBytes(s.bytes_tx)}</div>
+            <span class="sub-line">↓ ${fmtBytes(s.bytes_rx)}</span>
+          </td>
+          <td class="mono nowrap">${esc(s.duration || "-")}</td>
+          <td>
+            <div class="nowrap" style="font-size:12px;">${esc(s.login_time || "-")}</div>
+            <span class="sub-line">${esc([s.client_os, s.client_version].filter(Boolean).join(" / ") || "-")}</span>
+          </td>
+        </tr>
+        <tr id="det-${idx}" class="detail-row" style="display:none;">
+          <td colspan="9">
+            <div class="detail-grid">
+              <div><span class="k">Session Index:</span><span class="mono">${esc(s.session_index || "-")}</span></div>
+              <div><span class="k">Encryption:</span><span class="mono">${esc(s.encryption || "-")}</span></div>
+              <div><span class="k">Hashing:</span><span class="mono">${esc(s.hashing || "-")}</span></div>
+              <div><span class="k">License:</span>${esc(s.license || "-")}</div>
+              <div><span class="k">Inactivity:</span><span class="mono">${esc(s.inactivity || "-")}</span></div>
+              <div><span class="k">Client Type:</span>${esc(s.client_type || "-")}</div>
+              <div><span class="k">TCP Port:</span><span class="mono">${esc(s.tcp_src_port || "-")} → ${esc(s.tcp_dst_port || "-")}</span></div>
+              <div><span class="k">UDP Port:</span><span class="mono">${esc(s.udp_src_port || "-")} → ${esc(s.udp_dst_port || "-")}</span></div>
+              <div><span class="k">VLAN:</span>${esc(s.vlan || "-")} (${esc(s.vlan_mapping || "-")})</div>
+              <div><span class="k">Audit Sess ID:</span><span class="mono">${esc(s.audt_sess_id || "-")}</span></div>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function toggleDetail(id) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = el.style.display === "none" ? "" : "none";
+    }
+
+    function renderIntel() {
+      const tbody = document.getElementById("intel-tbody");
+      const list = state.overview?.source_ip_intel || [];
+      const q = document.getElementById("intel-search").value.trim().toLowerCase();
+      const onlyFail = document.getElementById("intel-only-fail").checked;
+
+      const filtered = list.filter(x => {
+        if (onlyFail && x.fail_24h === 0) return false;
+        if (!q) return true;
+        return (x.source_ip + " " + (x.users || []).join(" ")).toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">目前沒有來源 IP 紀錄</td></tr>`;
+        return;
+      }
+
+      const sorted = applySort(filtered, "intel", (x, k) => {
+        if (k === "risk") return x.suspected_bruteforce ? 2 : (x.fail_24h > 0 ? 1 : 0);
+        if (k === "users") return (x.users || []).join(", ");
+        if (k === "vpn_types") return (x.vpn_types || []).join(", ");
+        return x[k] ?? "";
+      });
+
+      tbody.innerHTML = sorted.map(x => `
+        <tr class="${x.suspected_bruteforce ? "danger-row" : ""}">
+          <td>${x.suspected_bruteforce ? '<span class="badge badge-err">疑似暴力破解</span>' : (x.fail_24h > 0 ? '<span class="badge badge-warn">有失敗紀錄</span>' : '<span class="badge badge-ok">正常</span>')}</td>
+          <td class="mono ip-highlight"><span class="filter-link" title="點擊查看此 IP 的所有 Syslog 事件" onclick="focusSyslogBy('${esc(x.source_ip)}', '')">${esc(x.source_ip)}</span></td>
+          <td class="mono" style="color:${x.fail_recent > 0 ? '#f87171' : 'inherit'}">${x.fail_recent}</td>
+          <td class="mono">${x.fail_24h}</td>
+          <td class="mono">${x.success_24h}</td>
+          <td class="mono">${x.unique_users}</td>
+          <td class="wrap-cell">${esc((x.users || []).join(", ") || "-")}</td>
+          <td>${esc((x.vpn_types || []).join(", ") || "-")}</td>
+          <td>${fmtTime(x.last_seen)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderIpsec() {
+      const tbody = document.getElementById("ipsec-tbody");
+      const list = state.overview?.snapshot?.ipsec_sas || [];
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="empty">目前沒有 IPsec SA 資料</td></tr>`;
+        return;
+      }
+      const sorted = applySort(list, "ipsec", (sa, k) => sa[k] ?? "");
+      tbody.innerHTML = sorted.map(sa => `
+        <tr class="${(sa.send_errors + sa.recv_errors) > 0 ? "danger-row" : ""}">
+          <td>${esc(sa.interface || "-")}</td>
+          <td class="mono">${esc(sa.crypto_map_tag || "-")}</td>
+          <td class="mono ip-highlight"><span class="filter-link" title="點擊查看此 IP 的 Syslog 事件" onclick="focusSyslogBy('${esc(sa.peer_ip || "")}', '')">${esc(sa.peer_ip || "-")}</span></td>
+          <td class="mono">${esc(sa.local_ident || "-")}</td>
+          <td class="mono">${esc(sa.remote_ident || "-")}</td>
+          <td class="mono">${Number(sa.pkts_encaps || 0).toLocaleString()}</td>
+          <td class="mono">${Number(sa.pkts_decaps || 0).toLocaleString()}</td>
+          <td class="mono" style="color:${sa.send_errors > 0 ? '#f87171' : '#4ade80'}">${sa.send_errors}</td>
+          <td class="mono" style="color:${sa.recv_errors > 0 ? '#f87171' : '#4ade80'}">${sa.recv_errors}</td>
+          <td class="mono">${esc(sa.inbound_spi || "-")} / ${esc(sa.outbound_spi || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderSyslog() {
+      const tbody = document.getElementById("syslog-tbody");
+      const userFilter = (document.getElementById("syslog-user")?.value || "").trim().toLowerCase();
+      const selectedType = document.getElementById("syslog-type")?.value || "";
+      const hideNoise = Boolean(document.getElementById("syslog-hide-noise")?.checked);
+      let hiddenRekey = 0;
+      let hiddenProbe = 0;
+
+      const filtered = state.syslog.filter(e => {
+        if (userFilter && !String(e.username || "").toLowerCase().includes(userFilter)) return false;
+        const dispType = classifyDisplayEventType(e);
+        if (selectedType === "ike_rekey" || selectedType === "ike_probe") {
+          return dispType === selectedType;
+        }
+        if (hideNoise && !selectedType) {
+          if (dispType === "ike_rekey") { hiddenRekey += 1; return false; }
+          if (dispType === "ike_probe") { hiddenProbe += 1; return false; }
+        }
+        return true;
+      });
+
+      const cntEl = document.getElementById("syslog-count");
+      if (cntEl) {
+        const hiddenParts = [];
+        if (hiddenRekey > 0) hiddenParts.push(`Rekey ${hiddenRekey}`);
+        if (hiddenProbe > 0) hiddenParts.push(`無效探測 ${hiddenProbe}`);
+        const hiddenNote = hiddenParts.length ? `，已隱藏 ${hiddenParts.join(" / ")}` : "";
+        cntEl.textContent = `顯示 ${filtered.length} 筆${hiddenNote}（點欄位標題可排序，點 IP／帳號可快速篩選）`;
+      }
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">目前沒有符合條件的 Syslog 事件</td></tr>`;
+        return;
+      }
+
+      const sorted = applySort(filtered, "syslog", (e, k) => (k === "event_type" ? classifyDisplayEventType(e) : (e[k] ?? "")));
+      tbody.innerHTML = sorted.map(e => {
+        const dispType = classifyDisplayEventType(e);
+        const isDanger = dispType === "auth_failure" || (e.severity === "critical" && dispType !== "ike_probe" && dispType !== "ike_rekey");
+        return `
+        <tr class="${isDanger ? 'danger-row' : ''}">
+          <td class="nowrap">${fmtTime(e.timestamp)}</td>
+          <td class="mono nowrap">%ASA-${esc(e.asa_msg_id)}</td>
+          <td class="nowrap">${eventBadge(dispType)}</td>
+          <td class="mono ip-highlight nowrap">${e.source_ip ? `<span class="filter-link" title="點擊只看此 IP" onclick="focusSyslogBy('${esc(e.source_ip)}', '')">${esc(e.source_ip)}</span>` : "-"}</td>
+          <td class="nowrap">${e.username ? `<span class="filter-link" title="點擊只看此帳號" onclick="focusSyslogBy('', '${esc(e.username)}')">${esc(e.username)}</span>` : "-"}</td>
+          <td class="nowrap">${esc(e.tunnel_group || "-")}</td>
+          <td class="wrap-cell" title="${esc(e.raw_message)}">${esc(e.reason || e.raw_message)}</td>
+        </tr>
+      `;
+      }).join("");
+    }
+
+    async function loadSyslog() {
+      const ip = encodeURIComponent(document.getElementById("syslog-ip").value.trim());
+      const user = encodeURIComponent((document.getElementById("syslog-user")?.value || "").trim());
+      const rawType = document.getElementById("syslog-type").value;
+      // 選取 ike_rekey / ike_probe 時改於前端分類篩選，才能相容既有歷史 DB 紀錄
+      const apiType = (rawType === "ike_rekey" || rawType === "ike_probe") ? "" : encodeURIComponent(rawType);
+      const limit = (rawType === "ike_rekey" || rawType === "ike_probe") ? 500 : 200;
+      const res = await fetch(`/api/syslog?limit=${limit}&source_ip=${ip}&username=${user}&event_type=${apiType}`);
+      const data = await res.json();
+      state.syslog = data.events || [];
+      renderSyslog();
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await fetch("/api/overview");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        state.overview = data;
+
+        const snap = data.snapshot;
+        document.getElementById("demo-badge").style.display = data.demo_mode ? "" : "none";
+        document.getElementById("meta-device").textContent = snap?.device_name || "-";
+        document.getElementById("meta-host").textContent = snap?.device_host || "-";
+        document.getElementById("meta-time").textContent = fmtTime(snap?.collected_at);
+        document.getElementById("meta-error").textContent = snap?.error_message ? "錯誤：" + snap.error_message : "";
+
+        const sysInfo = data.syslog || {};
+        document.getElementById("meta-syslog").textContent = data.demo_mode
+          ? "Demo 模擬事件"
+          : (sysInfo.listening ? `UDP/${sysInfo.udp_port} 運作中` : (sysInfo.enabled ? `未啟動 (${sysInfo.error || ""})` : "已停用"));
+
+        const badge = document.getElementById("status-badge");
+        if (snap?.collector_status === "ok") {
+          badge.className = "badge badge-ok"; badge.textContent = "連線正常";
+        } else if (snap?.collector_status === "degraded") {
+          badge.className = "badge badge-warn"; badge.textContent = "部分項目異常";
+        } else {
+          badge.className = "badge badge-err"; badge.textContent = "採集異常";
+        }
+
+        const sessions = snap?.sessions || [];
+        const acCnt = sessions.filter(s => s.session_type === "anyconnect").length;
+        const l2lCnt = sessions.filter(s => s.session_type === "l2l").length;
+        const otherCnt = sessions.length - acCnt - l2lCnt;
+        const uniqueIps = new Set(sessions.map(s => s.public_ip).filter(Boolean)).size;
+        const totalTx = sessions.reduce((a, s) => a + (s.bytes_tx || 0), 0);
+        const totalRx = sessions.reduce((a, s) => a + (s.bytes_rx || 0), 0);
+        const sas = snap?.ipsec_sas || [];
+        const saErrs = sas.reduce((a, x) => a + (x.send_errors || 0) + (x.recv_errors || 0), 0);
+
+        document.getElementById("kpi-total").textContent = sessions.length;
+        document.getElementById("kpi-breakdown").textContent = `AnyConnect ${acCnt} ｜ L2L ${l2lCnt} ｜ 其他 ${otherCnt}`;
+        document.getElementById("kpi-unique-ips").textContent = uniqueIps;
+        document.getElementById("kpi-traffic").textContent = fmtBytes(totalTx + totalRx);
+        document.getElementById("kpi-traffic-sub").textContent = `TX ${fmtBytes(totalTx)} ｜ RX ${fmtBytes(totalRx)}`;
+        document.getElementById("kpi-fails").textContent = data.alerts?.auth_failures_24h || 0;
+        document.getElementById("kpi-bruteforce").textContent = `疑似暴力破解來源 IP：${data.alerts?.bruteforce_count || 0}`;
+        document.getElementById("kpi-sa-errors").textContent = saErrs;
+        document.getElementById("kpi-sa-count").textContent = `監控中 IPsec SA：${sas.length} 條`;
+
+        renderTrend(data.trends || []);
+        renderSessions();
+        renderIntel();
+        renderIpsec();
+      } catch (err) {
+        document.getElementById("status-badge").className = "badge badge-err";
+        document.getElementById("status-badge").textContent = "無法連線後端";
+        document.getElementById("meta-error").textContent = String(err);
+      }
+    }
+
+    function setupRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      const ms = Number(document.getElementById("refresh-select").value);
+      if (ms > 0) {
+        refreshTimer = setInterval(() => { loadOverview(); loadSyslog(); }, ms);
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "syslog") loadSyslog();
+      });
+    });
+
+    document.getElementById("sess-search").addEventListener("input", renderSessions);
+    document.getElementById("sess-type-filter").addEventListener("change", renderSessions);
+    document.getElementById("intel-search").addEventListener("input", renderIntel);
+    document.getElementById("intel-only-fail").addEventListener("change", renderIntel);
+    document.getElementById("btn-syslog-reload").addEventListener("click", loadSyslog);
+    document.getElementById("btn-syslog-clear").addEventListener("click", () => {
+      document.getElementById("syslog-ip").value = "";
+      document.getElementById("syslog-user").value = "";
+      document.getElementById("syslog-type").value = "";
+      loadSyslog();
+    });
+    document.getElementById("syslog-ip").addEventListener("keydown", e => { if (e.key === "Enter") loadSyslog(); });
+    document.getElementById("syslog-user").addEventListener("keydown", e => { if (e.key === "Enter") loadSyslog(); });
+    document.getElementById("syslog-type").addEventListener("change", loadSyslog);
+    document.getElementById("syslog-hide-noise").addEventListener("change", renderSyslog);
+
+    document.querySelectorAll("th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const table = th.dataset.table;
+        const key = th.dataset.key;
+        const st = sortState[table];
+        if (st.key === key) {
+          st.dir = -st.dir;
+        } else {
+          st.key = key;
+          st.dir = key === "timestamp" || key === "last_seen" || key === "traffic" ? -1 : 1;
+        }
+        updateSortIndicators(table);
+        if (table === "sessions") renderSessions();
+        else if (table === "intel") renderIntel();
+        else if (table === "ipsec") renderIpsec();
+        else if (table === "syslog") renderSyslog();
+      });
+    });
+    document.getElementById("refresh-select").addEventListener("change", setupRefresh);
+    document.getElementById("btn-poll-now").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-poll-now");
+      btn.disabled = true; btn.textContent = "抓取中...";
+      try { await fetch("/api/poll-now", { method: "POST" }); await loadOverview(); await loadSyslog(); }
+      finally { btn.disabled = false; btn.textContent = "立即抓取 ASA"; }
+    });
+
+    loadOverview();
+    loadSyslog();
+    setupRefresh();
+  </script>
+</body>
+</html>

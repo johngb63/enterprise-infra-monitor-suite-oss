@@ -1,0 +1,16 @@
+[Unit]
+Description=Cisco ASA 5525-X VPN Monitor Web Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/asa5525-vpn-monitor
+Environment="ASA_SSH_PASSWORD=CHANGE_ME"
+Environment="WEB_AUTH_PASSWORD=CHANGE_ME"
+ExecStart=/opt/asa5525-vpn-monitor/.venv/bin/python -m app.main --config /opt/asa5525-vpn-monitor/config.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,75 @@
+# 企業內網五大戰情室統一 Telegram 告警與互動 Bot 設定範本
+# 機敏 Token / 密碼建議由 /etc/it-telegram-notifier.env 環境變數注入
+
+telegram:
+  # 由環境變數 TELEGRAM_BOT_TOKEN 覆寫
+  bot_token: ""
+  # 由環境變數 TELEGRAM_CHAT_ID 覆寫（支援逗號分隔多個白名單 Chat ID）
+  chat_ids: []
+  # 預設即時推播最低等級："critical"（只推紅燈+恢復，不吵手機）或 "warning"（黃+紅都推）
+  min_severity: "critical"
+  # 同告警重複提醒冷卻時間（分鐘）
+  cooldown_minutes: 60
+  # 告警解除時是否自動發送綠色恢復通知
+  notify_on_resolve: true
+  # 每日早安健康日報時間（HH:MM，台北時間 Asia/Taipei；留空可停用）
+  daily_report_time: "08:30"
+  timezone: "Asia/Taipei"
+  # 選用：啟用 /block <IP> 本機防火牆封鎖輔助腳本（建議配合 sudoers 最小權限）
+  # block_helper_cmd: "sudo -n /usr/local/sbin/it-mon-block"
+
+polling:
+  interval_seconds: 30
+  database_path: "./data/telegram_notifier.db"
+  public_host: "http://192.168.10.88"
+
+monitors:
+  asa:
+    label: "Cisco ASA VPN"
+    url: "http://127.0.0.1:8080"
+    public_url: "http://192.168.10.88:8080"
+    auth_enabled: false
+    username: "admin"
+    password_env: "ASA_WEB_PASSWORD"
+  fortiwan:
+    label: "FortiWAN 流量/資安"
+    url: "http://127.0.0.1:8081"
+    public_url: "http://192.168.10.88:8081"
+    auth_enabled: true
+    username: "admin"
+    password_env: "FORTIWAN_WEB_PASSWORD"
+  proxmox:
+    label: "Proxmox VE Cluster"
+    url: "http://127.0.0.1:8082"
+    public_url: "http://192.168.10.88:8082"
+    auth_enabled: true
+    username: "admin"
+    password_env: "PROXMOX_WEB_PASSWORD"
+  vsphere:
+    label: "VMware vSphere 6.5"
+    url: "http://127.0.0.1:8083"
+    public_url: "http://192.168.10.88:8088/#vsphere"
+    auth_enabled: true
+    username: "admin"
+    password_env: "VSPHERE_WEB_PASSWORD"
+  hardware:
+    label: "硬體與儲存 (OOB / SAN / NAS)"
+    url: "http://127.0.0.1:8084"
+    public_url: "http://192.168.10.88:8088/#hardware"
+    auth_enabled: true
+    username: "admin"
+    password_env: "HARDWARE_WEB_PASSWORD"
+  guests:
+    label: "Guest 與關鍵服務"
+    url: "http://127.0.0.1:8085"
+    public_url: "http://192.168.10.88:8088/#guests"
+    auth_enabled: true
+    username: "admin"
+    password_env: "GUEST_WEB_PASSWORD"
+  network:
+    label: "網路交換器與拓樸"
+    url: "http://127.0.0.1:8086"
+    public_url: "http://192.168.10.88:8088/#network"
+    auth_enabled: true
+    username: "admin"
+    password_env: "NETWORK_WEB_PASSWORD"

@@ -1,0 +1,17 @@
+services:
+  asa5525-vpn-monitor:
+    build: .
+    container_name: asa5525-vpn-monitor
+    restart: unless-stopped
+    ports:
+      - "8080:8080/tcp"    # Web 儀表板、/metrics、Zabbix API
+      - "1514:1514/udp"    # 接收 ASA 5525-X Syslog 封包
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Taipei
+      # 建議透過 .env 或環境變數注入密碼，避免明文寫在 config.yaml
+      # - ASA_SSH_PASSWORD=your_password
+      # - ASA_ENABLE_SECRET=your_enable_secret
+      # - WEB_AUTH_PASSWORD=your_web_password

@@ -1,0 +1,88 @@
+# Enterprise Infrastructure Monitor Suite — 零設定一鍵離線 Demo 模式
+#
+# 無須連線任何真實網路設備或伺服器，直接體驗完整七合一 NOC 戰情室與 SSO 單一登入：
+#   docker compose -f docker-compose.demo.yml up -d --build
+#
+# 啟動後開啟瀏覽器：http://127.0.0.1:8088
+# Demo 預設登入帳密：admin / demo1234（僅供本機展示，切勿用於正式環境）
+
+services:
+  asa-vpn-monitor:
+    build: ./asa-vpn-monitor
+    container_name: demo-asa-vpn-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8080"]
+    networks:
+      - demo-net
+
+  fortiwan-monitor:
+    build: ./fortiwan-monitor
+    container_name: demo-fortiwan-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8081"]
+    networks:
+      - demo-net
+
+  proxmox-monitor:
+    build: ./proxmox-monitor
+    container_name: demo-proxmox-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8082"]
+    networks:
+      - demo-net
+
+  vsphere-monitor:
+    build: ./vsphere-monitor
+    container_name: demo-vsphere-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8083"]
+    networks:
+      - demo-net
+
+  hardware-nas-monitor:
+    build: ./hardware-nas-monitor
+    container_name: demo-hardware-nas-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8084"]
+    environment:
+      - WEB_AUTH_PASSWORD=demo1234
+    networks:
+      - demo-net
+
+  guest-service-monitor:
+    build: ./guest-service-monitor
+    container_name: demo-guest-service-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8085"]
+    environment:
+      - WEB_AUTH_PASSWORD=demo1234
+    networks:
+      - demo-net
+
+  network-monitor:
+    build: ./network-monitor
+    container_name: demo-network-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.example.yaml", "--demo", "--host", "0.0.0.0", "--port", "8086"]
+    networks:
+      - demo-net
+
+  portal:
+    build: ./portal
+    container_name: demo-sso-portal
+    depends_on:
+      - asa-vpn-monitor
+      - fortiwan-monitor
+      - proxmox-monitor
+      - vsphere-monitor
+      - hardware-nas-monitor
+      - guest-service-monitor
+      - network-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8088"]
+    environment:
+      - PORTAL_AUTH_USERNAME=admin
+      - PORTAL_AUTH_PASSWORD=demo1234
+      - WEB_AUTH_PASSWORD=demo1234
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - ./deploy/portal.docker-demo.yaml:/app/config.yaml:ro
+    networks:
+      - demo-net
+
+networks:
+  demo-net:
+    driver: bridge

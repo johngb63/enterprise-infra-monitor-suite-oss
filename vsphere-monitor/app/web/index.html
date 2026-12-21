@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VMware vSphere 6.5+ 全方位即時監控戰情室</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --orange: #f97316;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .portal-bar {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .portal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .portal-title { color: var(--muted); font-weight: 600; letter-spacing: 0.4px; margin-right: 6px; }
+    .portal-link {
+      color: #cbd5e1; text-decoration: none; padding: 4px 10px; border-radius: 6px;
+      border: 1px solid transparent; background: rgba(30, 41, 59, 0.65); transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .portal-link:hover { border-color: var(--accent); color: #fff; background: rgba(56, 189, 248, 0.14); }
+    .portal-link.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #7dd3fc; font-weight: 600; }
+
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(234, 179, 8, 0.18); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .badge-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, select, input[type="text"], input[type="url"] {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 11px; font-size: 13px;
+    }
+    .btn { cursor: pointer; transition: background 0.15s, border-color 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    .btn:hover { background: #273449; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-sm { padding: 3px 8px; font-size: 12px; }
+
+    main { max-width: 97vw; margin: 0 auto; padding: 16px 20px 48px; }
+    .meta-bar { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+
+    .alert-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .alert-item {
+      padding: 10px 14px; border-radius: 8px; font-size: 13px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .alert-critical { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .alert-warning { background: rgba(234, 179, 8, 0.13); border: 1px solid rgba(234, 179, 8, 0.42); color: #fef08a; }
+    .alert-rec { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 15px 16px; }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .kpi-value { font-size: 24px; font-weight: 700; color: #f8fafc; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1100px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; color: #f8fafc; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 16px; padding-bottom: 10px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      border-radius: 6px; padding: 8px 13px; cursor: pointer; font-size: 13.5px; font-weight: 500;
+    }
+    .tab:hover { color: #f8fafc; background: rgba(148, 163, 184, 0.1); }
+    .tab.active { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); font-weight: 600; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--panel-alt); white-space: nowrap; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    tr.clickable { cursor: pointer; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+    .bar-track { width: 100%; min-width: 72px; height: 7px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid #263246; margin-top: 3px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+    .chart-box { width: 100%; height: 220px; background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+    .chart-legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+
+    .host-card { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; transition: border-color 0.15s; }
+    .host-card:hover { border-color: var(--accent); }
+    .host-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .host-metric-row { display: flex; justify-content: space-between; font-size: 12.5px; margin-top: 6px; }
+    .empty { color: var(--muted); text-align: center; padding: 24px 12px; font-size: 13px; }
+    .pill-warn { display: inline-block; background: rgba(234,179,8,0.14); color: #fde047; border: 1px solid rgba(234,179,8,0.35); border-radius: 5px; padding: 1px 6px; font-size: 11.5px; margin: 2px 3px 2px 0; }
+    .pill-err { display: inline-block; background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); border-radius: 5px; padding: 1px 6px; font-size: 11.5px; margin: 2px 3px 2px 0; }
+  </style>
+</head>
+<body>
+  <div class="portal-bar">
+    <div class="portal-nav" id="portalNav">
+      <span class="portal-title">企業內網監控戰情室</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a class="portal-link" href="/metrics" target="_blank">Prometheus /metrics</a>
+      <a class="portal-link" href="/api/zabbix/stats" target="_blank">Zabbix JSON</a>
+      <a class="portal-link" id="logoutLink" href="/logout" style="display:none;">登出</a>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <h1 id="siteTitle">VMware vSphere 6.5 監控戰情室</h1>
+      <span id="statusBadge" class="badge badge-info">載入中...</span>
+      <span id="versionBadge" class="badge badge-muted">-</span>
+    </div>
+    <div class="toolbar">
+      <select id="trendHours" title="趨勢時間區間">
+        <option value="6">最近 6 小時</option>
+        <option value="24" selected>最近 24 小時</option>
+        <option value="72">最近 3 天</option>
+        <option value="168">最近 7 天</option>
+      </select>
+      <button class="btn btn-primary" id="pollNowBtn">立即採集</button>
+      <a class="btn" href="/api/export/vms.csv">匯出 VM CSV</a>
+      <a class="btn" href="/api/export/migration.csv">匯出遷移規劃 CSV</a>
+      <a class="btn" href="/api/export/snapshots.csv">匯出快照 CSV</a>
+      <a class="btn" href="/api/export/alerts.csv">匯出告警 CSV</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta-bar" id="metaBar">
+      <span>vCenter：<strong id="metaVc">-</strong></span>
+      <span>上次採集：<strong id="metaTime">-</strong></span>
+      <span>vCenter 憑證：<strong id="metaCert">-</strong></span>
+      <span>自動刷新：每 30 秒</span>
+    </div>
+
+    <div class="alert-stack" id="topAlertStack"></div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="overview">總覽與趨勢</button>
+      <button class="tab" data-tab="hosts">ESXi 主機與硬體</button>
+      <button class="tab" data-tab="vms">虛擬機與體檢</button>
+      <button class="tab" data-tab="storage">Datastore 與多路徑</button>
+      <button class="tab" data-tab="hardware">FC SAN 與 Cisco IMC 硬體</button>
+      <button class="tab" data-tab="dr">快照與 N-1 容災</button>
+      <button class="tab" data-tab="migration">空間回收與 PVE 遷移</button>
+      <button class="tab" data-tab="alerts">告警中心與任務</button>
+    </div>
+
+    <!-- 分頁 1：總覽與趨勢 -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">全站 CPU / RAM / 儲存使用率趨勢</h2>
+          </div>
+          <div class="chart-box" id="siteTrendChart"></div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#38bdf8;"></span>CPU %</span>
+            <span><span class="legend-dot" style="background:#a855f7;"></span>RAM %</span>
+            <span><span class="legend-dot" style="background:#f97316;"></span>Storage %</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cluster 叢集概況</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>叢集名稱</th><th>狀態</th><th>主機</th><th>VM (開/總)</th><th>HA / DRS</th><th>CPU%</th><th>RAM%</th><th>vCPU 超配</th></tr>
+              </thead>
+              <tbody id="clusterTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">vCenter 原生觸發告警 (Triggered Alarms)</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>狀態</th><th>類型</th><th>目標對象</th><th>告警名稱</th><th>說明</th><th>觸發時間 (UTC)</th></tr>
+            </thead>
+            <tbody id="vcAlarmTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 2：ESXi 主機與硬體 -->
+    <section class="tab-panel" id="tab-hosts">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ESXi 主機健康總覽（點選任一主機檢視 24h 趨勢）</h2>
+        </div>
+        <div class="grid-3" id="hostCardsGrid"></div>
+      </div>
+
+      <div class="card" id="hostDetailTrendCard" style="display:none;">
+        <div class="card-header">
+          <h2 class="card-title" id="hostDetailTrendTitle">主機資源趨勢</h2>
+          <button class="btn btn-sm" onclick="document.getElementById('hostDetailTrendCard').style.display='none'">關閉</button>
+        </div>
+        <div class="chart-box" id="hostDetailTrendChart"></div>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:#38bdf8;"></span>CPU %</span>
+          <span><span class="legend-dot" style="background:#a855f7;"></span>RAM %</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">異常硬體感測器（電源 / 風扇 / 溫度 / RAID / 記憶體）</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>主機</th><th>狀態</th><th>類型</th><th>感測器名稱</th><th>讀值 / 摘要</th></tr>
+            </thead>
+            <tbody id="hwSensorTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 3：虛擬機與體檢 -->
+    <section class="tab-panel" id="tab-vms">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">虛擬機即時清單與設定體檢（點選 VM 檢視 24h 趨勢）</h2>
+          <div class="toolbar">
+            <input type="text" id="vmSearch" placeholder="搜尋 VM 名稱 / IP / 主機..." />
+            <select id="vmClusterFilter"><option value="">全部叢集</option></select>
+            <select id="vmStatusFilter">
+              <option value="all">全部電源狀態</option>
+              <option value="poweredOn">僅開機中</option>
+              <option value="poweredOff">僅關機中</option>
+              <option value="issues">僅有健檢警示</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>VM 名稱</th><th>叢集 / ESXi</th><th>狀態</th><th>IP</th>
+                <th>vCPU / CPU% / Ready</th><th>RAM / %</th><th>磁碟 / 網路 (MB/s)</th>
+                <th>Guest OS 磁碟空間</th><th>Tools / 快照</th><th>體檢警示</th>
+              </tr>
+            </thead>
+            <tbody id="vmTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="vmDetailTrendCard" style="display:none;">
+        <div class="card-header">
+          <h2 class="card-title" id="vmDetailTrendTitle">VM 資源趨勢</h2>
+          <button class="btn btn-sm" onclick="document.getElementById('vmDetailTrendCard').style.display='none'">關閉</button>
+        </div>
+        <div class="chart-box" id="vmDetailTrendChart"></div>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:#38bdf8;"></span>CPU %</span>
+          <span><span class="legend-dot" style="background:#a855f7;"></span>RAM %</span>
+          <span><span class="legend-dot" style="background:#f97316;"></span>CPU Ready %</span>
+        </div>
+        <div id="vmGuestDisksDetail" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 4：Datastore 與多路徑 -->
+    <section class="tab-panel" id="tab-storage">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Datastore 空間水位、Thin 超配比與 90% 寫滿預測</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Datastore 名稱</th><th>類型</th><th>狀態</th><th>掛載主機</th><th>VM 數</th>
+                <th>已用 / 總容量</th><th>使用率</th><th>Thin 超配比</th><th>讀 / 寫延遲 (ms)</th><th>預估達 90%</th>
+              </tr>
+            </thead>
+            <tbody id="dsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ESXi 共享儲存多路徑 (Multipath LUN) 狀態</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ESXi 主機</th><th>叢集</th><th>傳輸</th><th>LUN 顯示名稱 / ID</th><th>策略</th><th>路徑 (Active/Standby/Dead)</th><th>狀態</th></tr>
+            </thead>
+            <tbody id="mpTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 4.5：FC SAN 與 Cisco IMC 硬體 -->
+    <section class="tab-panel" id="tab-hardware">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Dell PowerVault MD3820f 光纖儲存陣列健康總覽</h2>
+          <span id="md3820fStatusBadge" class="badge badge-muted">等待推送</span>
+        </div>
+        <div id="md3820fOverviewBox"></div>
+        <div id="md3820fDisksWrap" class="table-wrap" style="margin-top:12px;display:none;">
+          <table>
+            <thead>
+              <tr><th>機箱 / Slot</th><th>狀態</th><th>角色</th><th>容量</th><th>介面 / 類型</th><th>硬碟型號</th></tr>
+            </thead>
+            <tbody id="md3820fDisksBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ESXi 光纖通道卡 (FC HBA) 鏈路與 WWN 拓樸</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ESXi 主機</th><th>叢集</th><th>裝置 / 型號</th><th>狀態</th><th>速率</th><th>Host Port WWN</th><th>對端 SAN 目標 (Controller / WWN)</th></tr>
+            </thead>
+            <tbody id="fcHbaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Cisco IMC (CIMC) 伺服器實體硬體監控（硬碟 / RAID / BBU / 電源 / Fault）</h2>
+          <button class="btn btn-sm" id="cimcRefreshBtn">立即更新 CIMC</button>
+        </div>
+        <div class="grid-2" id="cimcCardsGrid"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 5：快照與 N-1 容災 -->
+    <section class="tab-panel" id="tab-dr">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">遺忘快照清冊與磁碟合併稽核</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>VM 名稱</th><th>叢集 / 主機</th><th>快照名稱</th><th>建立時間 (UTC)</th><th>存在天數</th><th>備註</th></tr>
+            </thead>
+            <tbody id="snapTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cluster N-1 容災承載模擬</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>叢集</th><th>假設故障主機</th><th>受影響 VM</th><th>故障後 RAM%</th><th>故障後 vCPU 比</th><th>評估</th></tr>
+              </thead>
+              <tbody id="failoverTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">vSphere 6.5 健康與維運檢核表</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>檢核項目</th><th>結果</th><th>現況說明與建議</th></tr>
+              </thead>
+              <tbody id="checklistTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 6：空間回收與 Proxmox 遷移規劃 -->
+    <section class="tab-panel" id="tab-migration">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Datastore 空間拆解（開機 vs 關機 VM 佔用）</h2>
+            <span id="wasteSummaryBadge" class="badge badge-info">-</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Datastore</th><th>水位</th><th>開機 VM</th><th>關機 VM（可評估回收）</th><th>未歸屬差額</th><th>空間佔用 Top VM</th></tr>
+              </thead>
+              <tbody id="dsBreakdownTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">關機中 VM 空間佔用排行（閒置容量稽核）</h2>
+          </div>
+          <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr><th>VM 名稱</th><th>主機 / 儲存</th><th>已佔空間</th><th>快照</th></tr>
+              </thead>
+              <tbody id="poweredOffVmTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">vSphere → Proxmox VE 遷移規劃清冊與阻礙檢查</h2>
+          <div class="toolbar">
+            <select id="migClusterFilter"><option value="">全部叢集</option></select>
+            <select id="migPowerFilter">
+              <option value="all">全部狀態</option>
+              <option value="poweredOn" selected>僅開機中（優先遷移）</option>
+              <option value="poweredOff">僅關機中</option>
+            </select>
+            <a class="btn btn-primary btn-sm" href="/api/export/migration.csv">匯出遷移規劃 CSV</a>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>VM 名稱</th><th>叢集 / ESXi</th><th>電源</th><th>OS / Firmware</th>
+                <th>規格 (vCPU / RAM)</th><th>磁碟 (顆 / 分配 / 已用)</th><th>儲存與網路</th>
+                <th>準備度</th><th>阻礙項與遷移注意事項</th>
+              </tr>
+            </thead>
+            <tbody id="migrationTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 7：告警中心與任務 -->
+    <section class="tab-panel" id="tab-alerts">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Microsoft Teams Webhook 告警推播狀態</h2>
+          <div class="toolbar">
+            <input type="url" id="teamsTestUrl" placeholder="選填：輸入測試用 Teams Webhook URL（留空則用 config.yaml）" style="min-width:340px;" />
+            <button class="btn btn-primary" id="teamsTestBtn">發送測試 Teams 卡片</button>
+          </div>
+        </div>
+        <div id="teamsStatusBox" style="font-size:13px;color:var(--muted);"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">所有即時告警與靜音管理</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>等級</th><th>分類</th><th>目標</th><th>標題與建議</th><th>狀態 / 操作</th></tr>
+            </thead>
+            <tbody id="allAlertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">近期 vCenter 任務 (Recent Tasks)</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>狀態</th><th>任務</th><th>目標</th><th>執行者</th><th>時間 / 錯誤訊息</th></tr>
+              </thead>
+              <tbody id="tasksTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">告警事件與 Teams 推播紀錄</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>時間 (UTC)</th><th>事件</th><th>目標</th><th>標題</th><th>Teams</th></tr>
+              </thead>
+              <tbody id="alertEventsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let latestData = null;
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function fmtBytes(b) {
+      if (!b || b <= 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+      let idx = 0, val = b;
+      while (val >= 1024 && idx < units.length - 1) { val /= 1024; idx++; }
+      return val.toFixed(val >= 100 ? 0 : 1) + " " + units[idx];
+    }
+
+    function fmtUptime(sec) {
+      if (!sec || sec <= 0) return "-";
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      return d > 0 ? `${d}天 ${h}時` : `${h}小時`;
+    }
+
+    function barColor(pct, warn=80, crit=90) {
+      if (pct >= crit) return "#ef4444";
+      if (pct >= warn) return "#eab308";
+      return "#38bdf8";
+    }
+
+    function statusBadge(st) {
+      const m = {
+        green: ["badge-ok", "正常"],
+        ok: ["badge-ok", "正常"],
+        healthy: ["badge-ok", "正常"],
+        yellow: ["badge-warn", "警告"],
+        warning: ["badge-warn", "警告"],
+        degraded: ["badge-warn", "降級"],
+        red: ["badge-err", "嚴重"],
+        critical: ["badge-err", "嚴重"],
+        error: ["badge-err", "錯誤"],
+        info: ["badge-info", "資訊"],
+      };
+      const [cls, txt] = m[String(st || "").toLowerCase()] || ["badge-muted", st || "-"];
+      return `<span class="badge ${cls}">${esc(txt)}</span>`;
+    }
+
+    function fmtLocalHHMM(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return String(isoStr).slice(11, 16);
+      return d.toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderLineChart(containerId, points, series) {
+      const el = document.getElementById(containerId);
+      if (!points || points.length < 2) {
+        el.innerHTML = '<div class="empty">歷史樣本累積中（需至少 2 筆資料繪製趨勢線）</div>';
+        return;
+      }
+      const w = Math.max(480, Math.floor((el.clientWidth || 720) - 16));
+      const h = Math.max(180, Math.floor((el.clientHeight || 204) - 16));
+      const padL = 42, padR = 16, padT = 12, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      let grid = "";
+      [0, 25, 50, 75, 100].forEach(v => {
+        const y = padT + plotH - (v / 100) * plotH;
+        grid += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#263246" stroke-dasharray="3,3" />`;
+        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace">${v}%</text>`;
+      });
+
+      let paths = "";
+      series.forEach(s => {
+        const pts = points.map((p, i) => {
+          const x = padL + (i / (points.length - 1)) * plotW;
+          const val = Math.max(0, Math.min(100, Number(p[s.key] || 0)));
+          const y = padT + plotH - (val / 100) * plotH;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        paths += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" points="${pts}" />`;
+      });
+
+      const firstT = fmtLocalHHMM(points[0].collected_at);
+      const midT = fmtLocalHHMM(points[Math.floor(points.length / 2)].collected_at);
+      const lastT = fmtLocalHHMM(points[points.length - 1].collected_at);
+      const labels = `
+        <text x="${padL}" y="${h - 6}" fill="#94a3b8" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace">${esc(firstT)}</text>
+        <text x="${padL + plotW / 2}" y="${h - 6}" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace">${esc(midT)}</text>
+        <text x="${w - padR}" y="${h - 6}" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace">${esc(lastT)}</text>
+      `;
+
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block;width:100%;height:100%;">${grid}${paths}${labels}</svg>`;
+    }
+
+    function renderAll(data) {
+      latestData = data;
+      const snap = data.snapshot;
+      if (!snap) return;
+      const s = snap.summary || {};
+
+      // Portal Nav
+      const pNav = document.getElementById("portalNav");
+      pNav.innerHTML = '<span class="portal-title">企業內網監控戰情室</span>' +
+        (data.portal_links || []).map(l =>
+          `<a class="portal-link ${l.id === "vsphere" ? "active" : ""}" href="${esc(l.url)}">${esc(l.label)}</a>`
+        ).join("");
+      document.getElementById("logoutLink").style.display = data.web_auth_enabled ? "inline-flex" : "none";
+
+      // Header
+      document.getElementById("siteTitle").textContent = s.site_name || "VMware vSphere 6.5 監控戰情室";
+      const stBadge = document.getElementById("statusBadge");
+      const stMap = {
+        ok: ["badge-ok", "連線正常"],
+        demo: ["badge-purple", "離線 Demo 模式"],
+        degraded: ["badge-warn", "部分降級"],
+        error: ["badge-err", "採集異常"],
+      };
+      const [bCls, bTxt] = stMap[snap.collector_status] || ["badge-info", snap.collector_status];
+      stBadge.className = "badge " + bCls;
+      stBadge.textContent = bTxt;
+      document.getElementById("versionBadge").textContent = s.vcenter_version ? `vCenter ${s.vcenter_version} (Build ${s.vcenter_build})` : "vCenter 6.5";
+
+      document.getElementById("metaVc").textContent = `${s.vcenter_host || "-"} (${snap.active_endpoint || "-"})`;
+      document.getElementById("metaTime").textContent = snap.collected_at || "-";
+      document.getElementById("metaCert").textContent = s.vcenter_cert_days_remaining != null
+        ? `剩餘 ${s.vcenter_cert_days_remaining} 天 (${(s.vcenter_cert_not_after || "").slice(0, 10)})`
+        : "未檢測";
+
+      // Top Alerts (unmuted critical & top warning)
+      const activeAlerts = (snap.alerts || []).filter(a => !a.muted);
+      const topAlerts = activeAlerts.slice(0, 5);
+      document.getElementById("topAlertStack").innerHTML = topAlerts.map(a => `
+        <div class="alert-item alert-${a.severity === "critical" ? "critical" : "warning"}">
+          <div>
+            <strong>[${esc(a.severity.toUpperCase())}] ${esc(a.title)}</strong> — ${esc(a.message)}
+            ${a.recommendation ? `<div class="alert-rec">建議：${esc(a.recommendation)}</div>` : ""}
+          </div>
+          <button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="muteAlert(this.dataset.alertKey, 24)">靜音 24h</button>
+        </div>
+      `).join("");
+
+      // KPIs
+      const critCnt = activeAlerts.filter(a => a.severity === "critical").length;
+      const warnCnt = activeAlerts.filter(a => a.severity === "warning").length;
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label"><span>ESXi 主機與叢集</span><span>${s.clusters_count} 叢集</span></div>
+          <div class="kpi-value">${s.hosts_connected} / ${s.hosts_total} <span style="font-size:14px;color:var(--muted);">在線</span></div>
+          <div class="kpi-sub">黃/紅燈主機：${s.hosts_warning_or_error} 台 ｜ 維護模式：${s.hosts_maintenance} 台</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>虛擬機器 (VM)</span><span>vCPU 超配 ${s.vcpu_overcommit_ratio}:1</span></div>
+          <div class="kpi-value">${s.vms_powered_on} / ${s.vms_total} <span style="font-size:14px;color:var(--muted);">開機</span></div>
+          <div class="kpi-sub">關機：${s.vms_powered_off} 台 ｜ 快照總數：${s.total_snapshots} ｜ 需合併：${s.consolidation_needed_count}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>全站 CPU 負載</span><span>${s.total_cpu_cores} 實體核心</span></div>
+          <div class="kpi-value">${s.used_cpu_pct}%</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${s.used_cpu_pct}%;background:${barColor(s.used_cpu_pct)};"></div></div>
+          <div class="kpi-sub">已用 ${s.used_cpu_ghz} / ${s.total_cpu_ghz} GHz</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>全站記憶體水位</span><span>RAM 超配 ${s.ram_overcommit_ratio}:1</span></div>
+          <div class="kpi-value">${s.used_ram_pct}%</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${s.used_ram_pct}%;background:${barColor(s.used_ram_pct, 85, 94)};"></div></div>
+          <div class="kpi-sub">已用 ${fmtBytes(s.used_ram_bytes)} / ${fmtBytes(s.total_ram_bytes)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>Datastore 總儲存</span><span>${s.datastores_accessible}/${s.datastores_total} 可存取</span></div>
+          <div class="kpi-value">${s.storage_usage_pct}%</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${s.storage_usage_pct}%;background:${barColor(s.storage_usage_pct)};"></div></div>
+          <div class="kpi-sub">已用 ${fmtBytes(s.used_storage_bytes)} / ${fmtBytes(s.total_storage_bytes)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span>即時告警統計</span><span>vCenter 原生告警 ${s.vcenter_alarms_red + s.vcenter_alarms_yellow}</span></div>
+          <div class="kpi-value" style="color:${critCnt > 0 ? '#f87171' : (warnCnt > 0 ? '#facc15' : '#4ade80')};">
+            ${critCnt} 嚴重 / ${warnCnt} 警告
+          </div>
+          <div class="kpi-sub">Teams 通知：${data.teams_config.enabled ? '已啟用' : '未啟用'}</div>
+        </div>
+      `;
+
+      // Site Trend
+      renderLineChart("siteTrendChart", data.site_trend || [], [
+        { key: "used_cpu_pct", color: "#38bdf8" },
+        { key: "used_ram_pct", color: "#a855f7" },
+        { key: "storage_usage_pct", color: "#f97316" },
+      ]);
+
+      // Clusters
+      document.getElementById("clusterTableBody").innerHTML = (snap.clusters || []).map(c => `
+        <tr>
+          <td><strong>${esc(c.name)}</strong></td>
+          <td>${statusBadge(c.overall_status)}</td>
+          <td>${c.hosts_connected}/${c.hosts_total}</td>
+          <td>${c.vms_powered_on}/${c.vms_total}</td>
+          <td>HA:${c.ha_enabled ? "開" : "關"} / DRS:${c.drs_enabled ? "開" : "關"}</td>
+          <td>${c.cpu_usage_pct}%</td>
+          <td>${c.ram_usage_pct}%</td>
+          <td>${c.vcpu_overcommit_ratio}:1</td>
+        </tr>
+      `).join("") || '<tr><td colspan="8" class="empty">無叢集資料</td></tr>';
+
+      // vCenter Triggered Alarms
+      document.getElementById("vcAlarmTableBody").innerHTML = (snap.triggered_alarms || []).map(a => `
+        <tr>
+          <td>${statusBadge(a.status)}</td>
+          <td><span class="badge badge-muted">${esc(a.entity_type)}</span></td>
+          <td class="mono">${esc(a.entity_name)}</td>
+          <td><strong>${esc(a.alarm_name)}</strong></td>
+          <td style="color:var(--muted);">${esc(a.description || "-")}</td>
+          <td class="mono">${esc(a.triggered_at || "-")}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="6" class="empty">目前無 vCenter 原生觸發告警</td></tr>';
+
+      // ESXi Host Cards
+      document.getElementById("hostCardsGrid").innerHTML = (snap.hosts || []).map(h => `
+        <div class="host-card" onclick="openHostTrend('${esc(h.name)}')">
+          <div class="host-card-head">
+            <div>
+              <strong class="mono" style="font-size:15px;">${esc(h.name)}</strong>
+              <div style="font-size:11.5px;color:var(--muted);">${esc(h.cluster)} ${h.note ? "｜" + esc(h.note) : ""}</div>
+            </div>
+            ${statusBadge(h.connection_state !== "connected" ? "critical" : h.overall_status)}
+          </div>
+          <div style="font-size:12px;color:var(--muted);">
+            ESXi ${esc(h.esxi_version)} (Build ${esc(h.esxi_build)}) ｜ ${esc(h.hardware_model || "-")}
+          </div>
+          <div class="host-metric-row"><span>CPU (${h.cpu_cores}C)</span><span>${h.cpu_usage_pct}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${h.cpu_usage_pct}%;background:${barColor(h.cpu_usage_pct)};"></div></div>
+          <div class="host-metric-row"><span>RAM (${fmtBytes(h.mem_total_bytes)})</span><span>${h.mem_usage_pct}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${h.mem_usage_pct}%;background:${barColor(h.mem_usage_pct, 85, 94)};"></div></div>
+          <div class="host-metric-row" style="margin-top:8px;color:var(--muted);">
+            <span>VM: ${h.vm_powered_on} 開 / ${h.vm_powered_off} 關</span>
+            <span>Uptime: ${fmtUptime(h.uptime_seconds)}</span>
+          </div>
+          <div class="host-metric-row" style="color:var(--muted);">
+            <span>NTP: ${h.ntp_running === false ? '<span style="color:#facc15;">未啟動</span>' : '正常'} ｜ NIC: ${h.nics_up}↑/${h.nics_down}↓</span>
+            <span>憑證: ${h.cert_days_remaining != null ? h.cert_days_remaining + "天" : "-"}</span>
+          </div>
+          ${(h.triggered_alarms || []).length ? `<div style="margin-top:8px;">${h.triggered_alarms.map(al => `<span class="pill-warn">[Alarm] ${esc(al.alarm_name)}</span>`).join("")}</div>` : ""}
+          ${(h.config_issues || []).length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">${h.config_issues.map(ci => `<div style="font-size:11.5px;color:#fde047;background:rgba(234,179,8,0.10);border:1px solid rgba(234,179,8,0.3);border-radius:6px;padding:4px 7px;">[設定] ${esc(ci)}</div>`).join("")}</div>` : ""}
+        </div>
+      `).join("");
+
+      // Hardware Sensors
+      document.getElementById("hwSensorTableBody").innerHTML = (snap.hardware_sensors || []).map(hs => `
+        <tr>
+          <td class="mono">${esc(hs.host)}</td>
+          <td>${statusBadge(hs.status)}</td>
+          <td>${esc(hs.sensor_type)}</td>
+          <td>${esc(hs.name)}</td>
+          <td>${esc(hs.reading || "-")}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">目前未偵測到異常硬體感測器</td></tr>';
+
+      // VM Cluster filter options
+      const clSelect = document.getElementById("vmClusterFilter");
+      const prevCl = clSelect.value;
+      const clNames = [...new Set((snap.clusters || []).map(c => c.name))];
+      clSelect.innerHTML = '<option value="">全部叢集</option>' + clNames.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      clSelect.value = prevCl;
+      const migClSelect = document.getElementById("migClusterFilter");
+      const prevMigCl = migClSelect.value;
+      migClSelect.innerHTML = '<option value="">全部叢集</option>' + clNames.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      migClSelect.value = prevMigCl;
+      renderVmTable();
+      renderWasteAndMigration();
+
+      // Datastores
+      document.getElementById("dsTableBody").innerHTML = (snap.datastores || []).map(ds => {
+        const rLat = ds.read_latency_ms != null ? ds.read_latency_ms : null;
+        const wLat = ds.write_latency_ms != null ? ds.write_latency_ms : null;
+        const maxLat = Math.max(rLat || 0, wLat || 0);
+        const latTxt = (rLat != null || wLat != null)
+          ? `<span class="${maxLat >= 40 ? 'pill-err' : (maxLat >= 20 ? 'pill-warn' : '')}">${rLat != null ? rLat : 0} / ${wLat != null ? wLat : 0} ms</span>`
+          : '<span style="color:var(--muted);">-</span>';
+        return `
+        <tr>
+          <td><strong>${esc(ds.name)}</strong> ${ds.multiple_host_access ? '<span class="badge badge-info">共享</span>' : '<span class="badge badge-muted">本機</span>'}</td>
+          <td>${esc(ds.ds_type)}</td>
+          <td>${ds.accessible ? statusBadge("ok") : statusBadge("critical")}</td>
+          <td>${ds.connected_hosts} / ${ds.total_hosts_mounted}</td>
+          <td>${ds.vm_count}</td>
+          <td>${fmtBytes(ds.used_bytes)} / ${fmtBytes(ds.capacity_bytes)}</td>
+          <td style="min-width:120px;">
+            <div>${ds.usage_pct}%</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${ds.usage_pct}%;background:${barColor(ds.usage_pct)};"></div></div>
+          </td>
+          <td><span class="${ds.overcommit_ratio >= 2.0 ? 'pill-warn' : ''}">${ds.overcommit_ratio}x</span></td>
+          <td class="mono">${latTxt}</td>
+          <td>${ds.days_to_full_90 != null ? (ds.days_to_full_90 <= 14 ? `<span class="pill-err">${ds.days_to_full_90} 天</span>` : `${ds.days_to_full_90} 天`) : "空間平穩 / 累積中"}</td>
+        </tr>
+      `;}).join("") || '<tr><td colspan="10" class="empty">無 Datastore 資料</td></tr>';
+
+      // Multipath
+      document.getElementById("mpTableBody").innerHTML = (snap.multipath_luns || []).map(m => `
+        <tr>
+          <td class="mono">${esc(m.host)}</td>
+          <td>${esc(m.cluster)}</td>
+          <td><span class="badge badge-info">${esc(m.transport)}</span></td>
+          <td><div>${esc(m.display_name)}</div><div class="mono" style="font-size:11px;color:var(--muted);">${esc(m.lun_id)}</div></td>
+          <td class="mono">${esc(m.policy || "-")}</td>
+          <td class="mono">${m.active_paths} Active / ${m.standby_paths} Standby / <span style="color:${m.dead_paths > 0 ? '#f87171' : 'inherit'}">${m.dead_paths} Dead</span></td>
+          <td>${statusBadge(m.status)}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="7" class="empty">無共享多路徑 LUN 資料</td></tr>';
+
+      // FC HBA / MD3820f / Cisco IMC
+      renderSanAndCimc(snap);
+
+      // Snapshots
+      const allSnaps = [];
+      (snap.vms || []).forEach(v => (v.snapshots || []).forEach(sp => allSnaps.push(sp)));
+      allSnaps.sort((a, b) => b.age_days - a.age_days);
+      document.getElementById("snapTableBody").innerHTML = allSnaps.map(sp => `
+        <tr>
+          <td><strong>${esc(sp.vm_name)}</strong></td>
+          <td class="mono">${esc(sp.cluster)} / ${esc(sp.host)}</td>
+          <td>${esc(sp.name)}</td>
+          <td class="mono">${esc(sp.created_at)}</td>
+          <td><span class="${sp.age_days >= 30 ? 'pill-err' : (sp.age_days >= 7 ? 'pill-warn' : '')}">${sp.age_days} 天</span></td>
+          <td style="color:var(--muted);">${esc(sp.description || "-")}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="6" class="empty">目前沒有任何 VM 快照，狀態良好！</td></tr>';
+
+      // Failover simulation
+      document.getElementById("failoverTableBody").innerHTML = (snap.failover_simulation || []).map(f => `
+        <tr>
+          <td>${esc(f.cluster)}</td>
+          <td class="mono"><strong>${esc(f.failed_host)}</strong></td>
+          <td>${f.affected_vm_count} 台</td>
+          <td>${f.post_ram_pct}%</td>
+          <td>${f.post_vcpu_ratio}:1</td>
+          <td>${statusBadge(f.status)} <span style="font-size:12px;color:var(--muted);">${esc(f.summary)}</span></td>
+        </tr>
+      `).join("") || '<tr><td colspan="6" class="empty">尚無模擬資料</td></tr>';
+
+      // Health checklist
+      document.getElementById("checklistTableBody").innerHTML = (snap.health_checklist || []).map(c => `
+        <tr>
+          <td><strong>${esc(c.item)}</strong></td>
+          <td>${statusBadge(c.status)}</td>
+          <td><div>${esc(c.detail)}</div><div style="font-size:12px;color:var(--muted);">${esc(c.advice)}</div></td>
+        </tr>
+      `).join("");
+
+      // Teams status
+      const tc = data.teams_config || {};
+      document.getElementById("teamsStatusBox").innerHTML = `
+        狀態：<strong>${tc.enabled ? "已啟用" : "未啟用"}</strong> ｜
+        Webhook：<strong>${tc.configured ? "已設定" : "尚未設定"}</strong> ｜
+        格式：<code>${esc(tc.format || "adaptive_card")}</code> ｜
+        最低等級：<code>${esc(tc.min_severity || "warning")}</code> ｜
+        冷卻時間：${tc.cooldown_minutes || 30} 分鐘 ｜
+        恢復通知：${tc.notify_on_resolve ? "開啟" : "關閉"}
+        <div id="teamsTestResult" style="margin-top:8px;"></div>
+      `;
+
+      // All alerts table
+      document.getElementById("allAlertsTableBody").innerHTML = (snap.alerts || []).map(a => `
+        <tr style="${a.muted ? 'opacity:0.55;' : ''}">
+          <td>${statusBadge(a.severity)}</td>
+          <td><span class="badge badge-muted">${esc(a.category)}</span></td>
+          <td class="mono">${esc(a.target)}</td>
+          <td>
+            <strong>${esc(a.title)}</strong>
+            <div style="font-size:12px;color:var(--muted);">${esc(a.message)}</div>
+            ${a.recommendation ? `<div style="font-size:11.5px;color:#7dd3fc;">建議：${esc(a.recommendation)}</div>` : ""}
+          </td>
+          <td>
+            ${a.muted
+              ? `<span class="badge badge-muted">已靜音</span> <button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="unmuteAlert(this.dataset.alertKey)">解除</button>`
+              : `<button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="muteAlert(this.dataset.alertKey, 24)">靜音24h</button> <button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="muteAlert(this.dataset.alertKey, 0)">永久靜音</button>`
+            }
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">目前沒有任何告警！</td></tr>';
+
+      // Tasks
+      document.getElementById("tasksTableBody").innerHTML = (snap.recent_tasks || []).map(t => `
+        <tr>
+          <td>${statusBadge(t.is_error ? "error" : "ok")}</td>
+          <td class="mono">${esc(t.name)}</td>
+          <td>${esc(t.entity_name)}</td>
+          <td class="mono">${esc(t.username || "-")}</td>
+          <td>
+            <div class="mono" style="font-size:11.5px;color:var(--muted);">${esc(t.started_at)} (${t.duration_seconds}s)</div>
+            ${t.error_message ? `<div style="color:#fca5a5;font-size:12px;">${esc(t.error_message)}</div>` : ""}
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">無近期任務</td></tr>';
+
+      // Alert events
+      document.getElementById("alertEventsTableBody").innerHTML = (data.alert_events || []).map(e => `
+        <tr>
+          <td class="mono" style="font-size:11.5px;">${esc(e.occurred_at)}</td>
+          <td>${statusBadge(e.event_type === "resolved" ? "ok" : e.severity)}</td>
+          <td class="mono">${esc(e.target)}</td>
+          <td>${esc(e.title)}</td>
+          <td>${e.teams_sent ? '<span class="badge badge-ok">已發送</span>' : (e.teams_error ? `<span class="pill-err">${esc(e.teams_error.slice(0, 40))}</span>` : '<span class="badge badge-muted">-</span>')}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">尚無歷史告警事件</td></tr>';
+    }
+
+    function renderSanAndCimc(snap) {
+      // 1. Dell MD3820f
+      const md = snap.san_md3820f;
+      const mdBadge = document.getElementById("md3820fStatusBadge");
+      const mdBox = document.getElementById("md3820fOverviewBox");
+      const mdDisksWrap = document.getElementById("md3820fDisksWrap");
+      const mdDisksBody = document.getElementById("md3820fDisksBody");
+
+      if (!md || !md.connected) {
+        mdBadge.className = "badge badge-muted";
+        mdBadge.textContent = "等待 SMcli 推送";
+        const errList = (md && md.issues && md.issues.length)
+          ? `<div style="margin-top:8px;">${md.issues.map(i => `<span class="pill-err">${esc(i)}</span>`).join("")}</div>`
+          : "";
+        mdBox.innerHTML = `<div class="empty">尚未收到 Dell MD3820f (<code>${esc(md ? md.controller_ip : "SAN-IP")}</code>) 的 SMcli 唯讀推送資料。請在管理主機執行 <code>push_md3820f_to_monitor.ps1</code> 即可即時顯示硬碟、雙控制器、BBU 電池與電源狀態。${errList}</div>`;
+        mdDisksWrap.style.display = "none";
+      } else {
+        const isOk = md.health_status === "optimal" && (md.disks_failed || 0) === 0;
+        mdBadge.className = isOk ? "badge badge-ok" : "badge badge-err";
+        mdBadge.textContent = isOk ? "Optimal 正常" : `異常 (${md.health_status})`;
+        const ageTxt = md.age_seconds != null ? `${Math.round(md.age_seconds / 60)} 分鐘前` : "-";
+        const driftTxt = md.clock_drift_seconds != null
+          ? `<span class="${Math.abs(md.clock_drift_seconds) >= 600 ? 'pill-warn' : ''}">${(md.clock_drift_seconds / 60).toFixed(1)} 分鐘</span>`
+          : "-";
+        const ctrlsHtml = (md.controllers || []).map(c => `
+          <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${esc(c.slot)}</strong>
+              ${statusBadge((c.status || "").toLowerCase().includes("optimal") ? "ok" : "critical")}
+            </div>
+            <div class="mono" style="font-size:12px;color:var(--muted);margin-top:4px;">
+              IP: ${esc(c.ip || "未設定")} ｜ FW: ${esc(c.firmware || "-")}
+              ${c.battery ? `<br>電池: ${esc(c.battery)}` : ""}
+            </div>
+          </div>
+        `).join("");
+        const encHtml = (md.enclosures || []).length
+          ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">` + md.enclosures.map(e => {
+              const bad = !String(e.status || "").toLowerCase().includes("optimal");
+              return `<span class="${bad ? 'pill-err' : 'badge badge-muted'}">${esc(e.component)}: ${esc(e.status)}</span>`;
+            }).join("") + `</div>`
+          : "";
+        const issuesHtml = (md.issues || []).length
+          ? `<div style="margin-top:10px;">${md.issues.map(i => `<div class="pill-err" style="display:block;margin-bottom:4px;">${esc(i)}</div>`).join("")}</div>`
+          : "";
+
+        mdBox.innerHTML = `
+          <div class="grid-3">
+            <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:12px;">
+              <div style="color:var(--muted);font-size:12px;">陣列 / 管理 IP / 採集來源</div>
+              <div style="font-size:15px;font-weight:700;margin-top:4px;">${esc(md.array_name)} <span class="mono" style="font-size:13px;color:var(--accent);">(${esc(md.controller_ip)})</span></div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;">來源：${esc(md.source_host || "-")} ｜ 上次推送：${ageTxt}</div>
+            </div>
+            <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:12px;">
+              <div style="color:var(--muted);font-size:12px;">實體硬碟與 Virtual Disks</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">
+                硬碟 ${md.disks_optimal || 0}/${md.disks_total || 0} 正常
+                ${md.disks_failed > 0 ? `<span class="pill-err">異常 ${md.disks_failed}</span>` : ""}
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;">Hot Spare：${md.disks_hot_spare || 0} ｜ VD：${md.virtual_disks_optimal || 0}/${md.virtual_disks_total || 0} Optimal</div>
+            </div>
+            <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:12px;">
+              <div style="color:var(--muted);font-size:12px;">控制器時間差 (Clock Drift)</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">${driftTxt}</div>
+              <div class="mono" style="font-size:11.5px;color:var(--muted);margin-top:4px;">收到時間：${esc(md.received_at || "-")}</div>
+            </div>
+          </div>
+          ${ctrlsHtml ? `<div class="grid-2" style="margin-top:10px;">${ctrlsHtml}</div>` : ""}
+          ${encHtml}
+          ${issuesHtml}
+          ${md.raw_excerpt ? `<details style="margin-top:10px;"><summary style="cursor:pointer;color:var(--muted);font-size:12px;">檢視原始 SMcli 摘要輸出</summary><pre class="mono" style="background:#0b1120;border:1px solid var(--border);border-radius:6px;padding:10px;overflow-x:auto;font-size:11.5px;max-height:260px;">${esc(md.raw_excerpt)}</pre></details>` : ""}
+        `;
+
+        if ((md.disks || []).length) {
+          mdDisksWrap.style.display = "block";
+          mdDisksBody.innerHTML = md.disks.map(d => {
+            const ok = String(d.status || "").toLowerCase().includes("optimal") || String(d.status || "").toLowerCase().includes("standby");
+            return `
+              <tr>
+                <td class="mono">Enc ${esc(d.enclosure)} / Slot ${esc(d.slot)}</td>
+                <td>${statusBadge(ok ? "ok" : "critical")} <span style="font-size:12px;">${esc(d.status)}</span></td>
+                <td>${esc(d.role || "-")}</td>
+                <td class="mono">${esc(d.capacity || "-")}</td>
+                <td>${esc([d.interface_type, d.media_type].filter(Boolean).join(" / ") || "-")}</td>
+                <td class="mono">${esc(d.product_id || "-")}</td>
+              </tr>
+            `;
+          }).join("");
+        } else {
+          mdDisksWrap.style.display = "none";
+        }
+      }
+
+      // 2. FC HBA Table
+      document.getElementById("fcHbaTableBody").innerHTML = (snap.fc_hbas || []).map(f => {
+        const isOnline = f.status === "online";
+        const spdHtml = isOnline
+          ? `<span class="${f.speed_gb > 0 && f.speed_gb < 16 ? 'pill-warn' : 'badge badge-info'}">${f.speed_gb} Gbps</span>`
+          : `<span style="color:var(--muted);">0 Gbps</span>`;
+        return `
+          <tr style="${isOnline ? '' : 'opacity:0.65;'}">
+            <td class="mono"><strong>${esc(f.host)}</strong></td>
+            <td>${esc(f.cluster)}</td>
+            <td><strong class="mono">${esc(f.device)}</strong><div style="font-size:11.5px;color:var(--muted);">${esc(f.model || "-")}</div></td>
+            <td>${isOnline ? '<span class="badge badge-ok">Online</span>' : `<span class="badge badge-muted">${esc(f.status)}</span>`}</td>
+            <td class="mono">${spdHtml}</td>
+            <td class="mono" style="font-size:11.5px;">${esc(f.port_wwn || "-")}</td>
+            <td class="mono" style="font-size:11.5px;">${esc(f.target_summary || "-")}</td>
+          </tr>
+        `;
+      }).join("") || '<tr><td colspan="7" class="empty">目前無偵測到 ESXi 光纖通道卡 (FC HBA)</td></tr>';
+
+      // 3. Cisco IMC Cards
+      const cimcs = snap.cimc_hosts || [];
+      document.getElementById("cimcCardsGrid").innerHTML = cimcs.map(c => {
+        if (!c.reachable) {
+          return `
+            <div class="host-card" style="cursor:default;">
+              <div class="host-card-head">
+                <div><strong>${esc(c.name)}</strong> <span class="mono" style="color:var(--muted);">(${esc(c.ip)})</span></div>
+                <span class="badge badge-warn">未連線</span>
+              </div>
+              <div style="font-size:12px;color:#fca5a5;">${esc(c.error || "無法連線 CIMC")}</div>
+            </div>
+          `;
+        }
+        const disksHtml = (c.physical_disks || []).length
+          ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;">` + c.physical_disks.map(d => {
+              const s = `${d.status || ""} ${d.state || ""} ${d.health || ""}`.toLowerCase();
+              const bad = (d.predictive_failure_count || 0) > 0 || ["bad", "fail", "offline", "fault", "degraded", "critical"].some(k => s.includes(k));
+              const spare = s.includes("spare");
+              const cls = bad ? "pill-err" : (spare ? "badge badge-info" : "badge badge-ok");
+              return `<span class="${cls}" title="${esc(`${d.vendor || ""} ${d.model || ""} ${d.size || ""} (${d.status || ""})`)}">S${esc(d.slot)}: ${esc(d.status || d.state || "OK")}</span>`;
+            }).join("") + `</div>`
+          : `<div style="font-size:12px;color:var(--muted);margin-top:6px;">無本機硬碟資訊（或純 SD/SAN 開機）</div>`;
+
+        const vdsHtml = (c.virtual_drives || []).map(v => {
+          const ok = String(v.status || "").toLowerCase().includes("optimal");
+          return `<span class="${ok ? 'badge badge-muted' : 'pill-err'}" style="margin-right:4px;">VD-${esc(v.id)} ${esc(v.raid_level || "")} ${esc(v.size || "")} (${esc(v.status || "")}) ${v.write_policy ? `[${esc(v.write_policy)}]` : ""}</span>`;
+        }).join("");
+
+        const psuTxt = (c.psus || []).filter(p => String(p.presence || "").toLowerCase() === "equipped")
+          .map(p => `PSU${p.id}:${p.operability || p.power}${p.output_w ? `(${p.output_w}W)` : ""}`).join(" / ") || "-";
+        const batTxt = (c.batteries || []).map(b => `${b.type || "BBU"}:${b.status}${b.temp_c ? `(${b.temp_c}°C)` : ""}`).join(", ") || "-";
+        const tempTxt = c.temps && (c.temps.ambient_c || c.temps.front_c)
+          ? `進風 ${c.temps.front_c || c.temps.ambient_c}°C / 後端 ${c.temps.rear_c || "-"}°C`
+          : "-";
+
+        const faultsHtml = (c.faults || []).length
+          ? `<div style="margin-top:8px;">` + c.faults.slice(0, 4).map(f => {
+              const cls = (f.severity === "critical" || f.severity === "major") ? "pill-err" : "pill-warn";
+              return `<div class="${cls}" style="display:block;margin-bottom:3px;">[${esc(f.severity.toUpperCase())}] ${esc(f.descr || f.dn)}</div>`;
+            }).join("") + `</div>`
+          : "";
+
+        return `
+          <div class="host-card" style="cursor:default;">
+            <div class="host-card-head">
+              <div>
+                <strong style="font-size:15px;">${esc(c.name)}</strong>
+                <span class="mono" style="font-size:12px;color:var(--accent);margin-left:4px;">${esc(c.ip)}</span>
+                <div style="font-size:11.5px;color:var(--muted);">${esc(c.model || "-")} ｜ SN: ${esc(c.serial || "-")} ｜ FW: ${esc(c.firmware || "-")}</div>
+              </div>
+              ${statusBadge(c.overall_health)}
+            </div>
+            <div style="font-size:12px;color:var(--muted);">
+              電源：${esc(psuTxt)} ｜ 溫度：${esc(tempTxt)}<br>
+              RAID 電池：${esc(batTxt)} ｜ Fault：紅 ${c.faults_critical + c.faults_major} / 黃 ${c.faults_minor + c.faults_warning}
+            </div>
+            ${vdsHtml ? `<div style="margin-top:6px;">${vdsHtml}</div>` : ""}
+            ${disksHtml}
+            ${faultsHtml}
+          </div>
+        `;
+      }).join("") || '<div class="empty" style="grid-column:1/-1;">尚未啟用 Cisco IMC 監控（設定 config.yaml 的 cimc.enabled 與帳密後立即生效）</div>';
+    }
+
+    function renderVmTable() {
+      if (!latestData || !latestData.snapshot) return;
+      const q = (document.getElementById("vmSearch").value || "").trim().toLowerCase();
+      const cl = document.getElementById("vmClusterFilter").value;
+      const st = document.getElementById("vmStatusFilter").value;
+      const vms = (latestData.snapshot.vms || []).filter(v => {
+        if (v.template) return false;
+        if (cl && v.cluster !== cl) return false;
+        if (st === "poweredOn" && v.power_state !== "poweredOn") return false;
+        if (st === "poweredOff" && v.power_state === "poweredOn") return false;
+        if (st === "issues" && !(v.config_warnings && v.config_warnings.length)) return false;
+        if (q) {
+          const hay = `${v.name} ${v.host} ${v.cluster} ${(v.ip_addresses || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("vmTableBody").innerHTML = vms.map(v => {
+        const readyHtml = v.cpu_ready_pct != null
+          ? `<span class="${v.cpu_ready_pct >= 10 ? 'pill-err' : (v.cpu_ready_pct >= 5 ? 'pill-warn' : '')}">R:${v.cpu_ready_pct}%</span>`
+          : "";
+        const dMB = `${((v.disk_read_bps || 0) / 1048576).toFixed(1)}/${((v.disk_write_bps || 0) / 1048576).toFixed(1)}`;
+        const nMB = `${((v.net_in_bps || 0) / 1048576).toFixed(1)}/${((v.net_out_bps || 0) / 1048576).toFixed(1)}`;
+        const gDisks = v.guest_disks || [];
+        let gdHtml = '<span style="color:var(--muted);">-</span>';
+        if (gDisks.length > 0) {
+          gdHtml = gDisks.slice(0, 2).map(gd => {
+            const cls = gd.usage_pct >= 92 ? "pill-err" : (gd.usage_pct >= 85 ? "pill-warn" : "");
+            return `<div class="mono" style="font-size:11.5px;"><span class="${cls}">${esc(gd.disk_path)} ${gd.usage_pct}%</span> <span style="color:var(--muted);">(剩 ${(gd.free_bytes/1073741824).toFixed(0)}G)</span></div>`;
+          }).join("") + (gDisks.length > 2 ? `<div style="font-size:11px;color:var(--muted);">+${gDisks.length - 2} 個分割區（點列檢視）</div>` : "");
+        }
+        return `
+        <tr class="clickable" onclick="openVmTrend('${esc(v.mo_id)}', '${esc(v.name)}')">
+          <td>
+            <strong>${esc(v.name)}</strong>
+            ${v.is_critical ? '<span class="badge badge-purple" style="margin-left:4px;">關鍵</span>' : ""}
+            <div style="font-size:11px;color:var(--muted);">${esc(v.guest_os || "-")}</div>
+          </td>
+          <td class="mono">${esc(v.cluster)}<br><span style="color:var(--muted);">${esc(v.host)}</span></td>
+          <td>${v.power_state === "poweredOn" ? '<span class="badge badge-ok">開機</span>' : '<span class="badge badge-muted">關機</span>'}</td>
+          <td class="mono">${esc((v.ip_addresses || []).join(", ") || "-")}</td>
+          <td class="mono">${v.cpus}C / ${v.cpu_usage_pct}% ${readyHtml}</td>
+          <td class="mono">${fmtBytes(v.mem_max_bytes)} / ${v.mem_usage_pct}%${v.ballooned_mb > 0 ? `<br><span class="pill-warn">B:${v.ballooned_mb}M</span>` : ""}${v.swapped_mb > 0 ? ` <span class="pill-err">S:${v.swapped_mb}M</span>` : ""}</td>
+          <td class="mono" style="font-size:11.5px;">D: ${dMB}<br>N: ${nMB}</td>
+          <td>${gdHtml}</td>
+          <td>${v.tools_status === "toolsOk" ? '<span class="badge badge-ok">OK</span>' : `<span class="badge badge-warn">${esc(v.tools_status)}</span>`} ${(v.snapshots || []).length ? `<span class="pill-warn">${v.snapshots.length}快照</span>` : ""}</td>
+          <td>${(v.config_warnings || []).map(w => `<span class="${w.includes("合併") || w.includes("9") ? 'pill-err' : 'pill-warn'}">${esc(w)}</span>`).join("") || '<span style="color:var(--muted);">-</span>'}</td>
+        </tr>
+      `;}).join("") || '<tr><td colspan="10" class="empty">找不到符合條件的虛擬機</td></tr>';
+    }
+
+    function renderWasteAndMigration() {
+      if (!latestData || !latestData.snapshot) return;
+      const snap = latestData.snapshot;
+      const wa = snap.waste_audit || {};
+      document.getElementById("wasteSummaryBadge").textContent =
+        `關機 VM：${wa.powered_off_count || 0} 台，共佔 ${wa.powered_off_total_gb || 0} GB（佔全站已用 ${wa.powered_off_share_pct || 0}%）`;
+
+      document.getElementById("dsBreakdownTableBody").innerHTML = (wa.datastore_breakdown || []).map(d => `
+        <tr>
+          <td><strong>${esc(d.datastore)}</strong><div style="font-size:11px;color:var(--muted);">${esc(d.ds_type)} ｜ 剩 ${d.free_gb} GB</div></td>
+          <td>${d.usage_pct}%</td>
+          <td class="mono">${d.powered_on_vm_count}台 / ${d.powered_on_gb} GB</td>
+          <td class="mono"><span class="${d.powered_off_gb >= 500 ? 'pill-warn' : ''}">${d.powered_off_vm_count}台 / ${d.powered_off_gb} GB</span></td>
+          <td class="mono">${d.unaccounted_gb > 50 ? `<span class="pill-warn">${d.unaccounted_gb} GB</span>` : `${d.unaccounted_gb} GB`}</td>
+          <td style="font-size:11.5px;color:var(--muted);">${(d.top_vms || []).map(t => esc(t)).join("<br>") || "-"}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="6" class="empty">無資料</td></tr>';
+
+      document.getElementById("poweredOffVmTableBody").innerHTML = (wa.powered_off_vms || []).map(v => `
+        <tr>
+          <td><strong>${esc(v.name)}</strong><div style="font-size:11px;color:var(--muted);">${esc(v.guest_os || "-")}</div></td>
+          <td class="mono" style="font-size:11.5px;">${esc(v.host)}<br><span style="color:var(--muted);">${esc((v.datastores || []).join(", "))}</span></td>
+          <td class="mono"><strong>${v.committed_gb} GB</strong></td>
+          <td>${v.snapshot_count ? `<span class="pill-warn">${v.snapshot_count}</span>` : "0"}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="4" class="empty">無關機 VM</td></tr>';
+
+      const mCl = document.getElementById("migClusterFilter").value;
+      const mPw = document.getElementById("migPowerFilter").value;
+      const rows = (snap.migration_plan || []).filter(m => {
+        if (mCl && m.cluster !== mCl) return false;
+        if (mPw === "poweredOn" && m.power_state !== "poweredOn") return false;
+        if (mPw === "poweredOff" && m.power_state === "poweredOn") return false;
+        return true;
+      });
+      const rBadge = r => r === "blocker" ? '<span class="badge badge-err">需先排除</span>' : (r === "attention" ? '<span class="badge badge-warn">留意事項</span>' : '<span class="badge badge-ok">可直接遷移</span>');
+      document.getElementById("migrationTableBody").innerHTML = rows.map(m => `
+        <tr>
+          <td><strong>${esc(m.name)}</strong> ${m.is_critical ? '<span class="badge badge-purple">關鍵</span>' : ""}</td>
+          <td class="mono" style="font-size:11.5px;">${esc(m.cluster)}<br><span style="color:var(--muted);">${esc(m.host)}</span></td>
+          <td>${m.power_state === "poweredOn" ? '<span class="badge badge-ok">開機</span>' : '<span class="badge badge-muted">關機</span>'}</td>
+          <td style="font-size:12px;">${esc(m.guest_os)}<br><span class="badge badge-muted">${esc(m.firmware)}</span></td>
+          <td class="mono">${m.cpus}C / ${m.ram_gb}G</td>
+          <td class="mono">${m.disk_count}顆 / ${m.total_disk_gb}G<br><span style="color:var(--muted);">已用 ${m.committed_gb}G ${m.has_thick ? "(Thick)" : "(Thin)"}</span></td>
+          <td class="mono" style="font-size:11.5px;">${esc((m.datastores || []).join(", "))}<br><span style="color:var(--muted);">${esc((m.networks || []).join(", ") || "-")}</span></td>
+          <td>${rBadge(m.readiness)}</td>
+          <td>
+            ${(m.blockers || []).map(b => `<span class="pill-err">${esc(b)}</span>`).join("")}
+            ${(m.notes || []).map(n => `<span class="pill-warn">${esc(n)}</span>`).join("")}
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="9" class="empty">無符合條件的 VM</td></tr>';
+    }
+
+    async function openHostTrend(hostName) {
+      const hours = document.getElementById("trendHours").value;
+      const res = await fetch(`/api/hosts/${encodeURIComponent(hostName)}/trend?hours=${hours}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("hostDetailTrendTitle").textContent = `ESXi 主機趨勢：${hostName}（最近 ${hours} 小時）`;
+      document.getElementById("hostDetailTrendCard").style.display = "block";
+      renderLineChart("hostDetailTrendChart", data.points || [], [
+        { key: "cpu_pct", color: "#38bdf8" },
+        { key: "ram_pct", color: "#a855f7" },
+      ]);
+      document.getElementById("hostDetailTrendCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function openVmTrend(moId, vmName) {
+      const hours = document.getElementById("trendHours").value;
+      const res = await fetch(`/api/vms/${encodeURIComponent(moId)}/trend?hours=${hours}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("vmDetailTrendTitle").textContent = `VM 資源趨勢與 Guest OS 磁碟明細：${vmName}（最近 ${hours} 小時）`;
+      document.getElementById("vmDetailTrendCard").style.display = "block";
+      renderLineChart("vmDetailTrendChart", data.points || [], [
+        { key: "cpu_pct", color: "#38bdf8" },
+        { key: "ram_pct", color: "#a855f7" },
+        { key: "cpu_ready_pct", color: "#f97316" },
+      ]);
+      const vmObj = ((latestData && latestData.snapshot && latestData.snapshot.vms) || []).find(x => x.mo_id === moId);
+      const gdBox = document.getElementById("vmGuestDisksDetail");
+      if (vmObj && (vmObj.guest_disks || []).length) {
+        gdBox.innerHTML = `<div style="font-size:12.5px;font-weight:600;margin-bottom:6px;color:#cbd5e1;">Guest OS 內部磁碟分割區（經由 VMware Tools 讀取）：</div>` +
+          `<div class="grid-3">` + vmObj.guest_disks.map(gd => `
+            <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                <strong class="mono">${esc(gd.disk_path)}</strong>
+                <span>${gd.usage_pct}%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${gd.usage_pct}%;background:${barColor(gd.usage_pct, 85, 92)};"></div></div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">已用 ${fmtBytes(gd.used_bytes)} / ${fmtBytes(gd.capacity_bytes)}（剩 ${fmtBytes(gd.free_bytes)}）</div>
+            </div>
+          `).join("") + `</div>`;
+      } else {
+        gdBox.innerHTML = '<div style="font-size:12px;color:var(--muted);">未取得 Guest OS 磁碟分割區（VM 關機中或 VMware Tools 未運行）。</div>';
+      }
+      document.getElementById("vmDetailTrendCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function muteAlert(key, hours) {
+      const resp = await fetch("/api/alerts/mute", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alert_key: key, duration_hours: hours || null, reason: hours ? `靜音 ${hours} 小時` : "永久靜音" })
+      });
+      if (!resp.ok) {
+        alert("靜音操作失敗 (HTTP " + resp.status + ")");
+        return;
+      }
+      await fetchOverview();
+    }
+
+    async function unmuteAlert(key) {
+      const resp = await fetch("/api/alerts/unmute", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alert_key: key })
+      });
+      if (!resp.ok) {
+        alert("解除靜音失敗 (HTTP " + resp.status + ")");
+        return;
+      }
+      await fetchOverview();
+    }
+
+    async function fetchOverview() {
+      const hours = document.getElementById("trendHours").value;
+      const resp = await fetch(`/api/overview?hours=${hours}`);
+      if (resp.status === 401) { window.location.href = "/login"; return; }
+      const data = await resp.json();
+      renderAll(data);
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("trendHours").addEventListener("change", fetchOverview);
+    document.getElementById("vmSearch").addEventListener("input", renderVmTable);
+    document.getElementById("vmClusterFilter").addEventListener("change", renderVmTable);
+    document.getElementById("vmStatusFilter").addEventListener("change", renderVmTable);
+    document.getElementById("migClusterFilter").addEventListener("change", renderWasteAndMigration);
+    document.getElementById("migPowerFilter").addEventListener("change", renderWasteAndMigration);
+
+    document.getElementById("pollNowBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("pollNowBtn");
+      btn.disabled = true; btn.textContent = "採集中...";
+      try {
+        await fetch("/api/poll-now", { method: "POST" });
+        await fetchOverview();
+      } finally {
+        btn.disabled = false; btn.textContent = "立即採集";
+      }
+    });
+
+    document.getElementById("cimcRefreshBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("cimcRefreshBtn");
+      btn.disabled = true; btn.textContent = "更新 CIMC 中...";
+      try {
+        await fetch("/api/cimc/poll-now", { method: "POST" });
+        await fetchOverview();
+      } finally {
+        btn.disabled = false; btn.textContent = "立即更新 CIMC";
+      }
+    });
+
+    document.getElementById("teamsTestBtn").addEventListener("click", async () => {
+      const url = document.getElementById("teamsTestUrl").value.trim();
+      const box = document.getElementById("teamsTestResult");
+      box.textContent = "發送測試卡片中...";
+      const resp = await fetch("/api/teams/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ webhook_url: url })
+      });
+      const res = await resp.json();
+      box.innerHTML = res.ok
+        ? '<span class="badge badge-ok">測試成功！請至 Teams 頻道確認已收到 Adaptive Card。</span>'
+        : `<span class="badge badge-err">測試失敗：${esc(res.error || "未知錯誤")}</span>`;
+    });
+
+    fetchOverview();
+    setInterval(fetchOverview, 30000);
+  </script>
+</body>
+</html>

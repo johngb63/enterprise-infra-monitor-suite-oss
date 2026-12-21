@@ -1,0 +1,86 @@
+# Fortinet FortiWAN (FWN1000B) 全方位即時監控系統設定檔範本
+# 複製為 config.yaml 後依現場環境修改（建議搭配環境變數管理機敏資訊）
+
+app:
+  # true = 離線模擬模式（無須連線真實 FortiWAN，內建 FWN1000B 擬真流量與 Syslog 事件）
+  demo_mode: false
+  host: "0.0.0.0"
+  port: 8081
+  database_path: "./data/fortiwan_monitor.db"
+  # 歷史快照與 Syslog 事件保留天數（建議 7～14 天，並自動定期回收 SQLite 空間）
+  retention_days: 14
+  timezone: "Asia/Taipei"
+  # 遠端網頁存取驗證（建議部署在公司內網主機後開啟，可用 WEB_AUTH_PASSWORD 環境變數覆寫）
+  web_auth:
+    enabled: false
+    username: "admin"
+    password: "CHANGE_ME"
+
+fortiwan:
+  name: "FWN1000B-HQ"
+  host: "192.168.20.253"
+  model_hint: "FWN1000B"
+  firmware_hint: "V4.01.1-build0074"
+  # 線路備註對照表（對應 WAN Index 或 Interface 名稱，讓儀表板顯示更直覺）
+  wan_notes:
+    "1": "FET 遠傳"
+  # ── 1. SNMP 唯讀輪詢（主軸，FortiWAN 已啟用 SNMPv1/2 即可零設定修改直接啟用） ──
+  snmp:
+    enabled: true
+    version: "2c"          # 支援 "2c" 或 "3"
+    port: 161
+    poll_interval_seconds: 15
+    timeout_seconds: 5
+    retries: 1
+    # SNMPv2c Community（建議改用環境變數 FORTIWAN_SNMP_COMMUNITY 覆寫，避免明文存檔）
+    community: "CHANGE_ME"
+    # SNMPv3 設定（version 為 "3" 時使用）
+    v3_user: ""
+    v3_auth_protocol: "SHA"   # MD5 / SHA / SHA256
+    v3_auth_key: ""
+    v3_priv_protocol: "AES"   # DES / AES / AES256
+    v3_priv_key: ""
+    # 是否一併查詢 FORTINET-FORTIWAN-MIB (1.3.6.1.4.1.12356.118)
+    query_fortiwan_mib: true
+    # 是否查詢標準 HOST-RESOURCES-MIB / UCD-SNMP-MIB 補齊 CPU、記憶體與磁碟
+    query_host_resources: true
+    # 可選：若需自訂單一 Scalar OID（例如透過 scripts/probe_fortiwan_snmp.py 探測後的精確 OID）
+    custom_oids:
+      connections: ""
+      pps: ""
+
+  # ── 2. UDP Syslog 即時監聽（捕捉 Firewall DENY 攻擊來源、NAT/VIP 命中與 Auto Routing 異常） ──
+  syslog:
+    enabled: true
+    bind_host: "0.0.0.0"
+    # FortiWAN Web UI (Log > Control) 若指定標準 Syslog 通常送往 UDP 514；
+    # 若監控主機無 root/管理員權限可先設 1514 並搭配防火牆/rsyslog 轉發
+    udp_port: 514
+    # 限制只接收指定 FortiWAN IP 的封包；留空則不限制
+    allowed_source_ips: []
+
+  # ── 3. SSH 唯讀輔助採集（可選，預設關閉；僅執行 get sys status / sysinfo 等唯讀指令） ──
+  ssh:
+    enabled: false
+    port: 22
+    username: "monitor"
+    # 建議用環境變數 FORTIWAN_SSH_PASSWORD 覆寫
+    password: "CHANGE_ME"
+    timeout_seconds: 15
+
+  # ── 4. 邊界 SOC 進階聯防（可選：Guest VM 資產真名串接、開源 C2 情資庫、Nginx 官網日誌聯防） ──
+  guest_monitor_url: "http://127.0.0.1:8085"
+  threat_intel_enabled: true
+  nginx_access_logs: []
+  #   - "/var/log/nginx/access.log"
+
+alerts:
+  # 單一來源 IP 在指定時間視窗內觸發 Firewall DENY 超過此次數，標記為高風險掃描/攻擊來源
+  deny_window_minutes: 15
+  deny_threshold: 20
+  # WAN 頻寬使用率（%）警告門檻（依 wan_bandwidth_mbps 計算）
+  wan_bandwidth_mbps: 1000
+  bandwidth_warn_percent: 80
+  # CPU 與磁碟警告門檻（%）
+  cpu_warn_percent: 80
+  disk_warn_percent: 85

@@ -1,0 +1,156 @@
+# Enterprise Infrastructure Monitor Suite — 正式環境一鍵編排
+#
+# 使用方式：
+#   1. 複製 .env.example 為 .env 並填入正式環境密碼與 Token
+#   2. 複製各模組 config.example.yaml 為 config.yaml（portal 請參考 deploy/portal.docker.example.yaml）
+#   3. 啟動七大戰情室 + 統一 SSO Portal：
+#        docker compose up -d --build
+#   4. 若要一併啟用 Telegram 告警與早安日報 Bot：
+#        docker compose --profile telegram up -d --build
+#
+# 安全設計：僅 Portal (:8088) 對外暴露，七大子系統皆隔離於內部 monitor-net 網路中。
+
+services:
+  asa-vpn-monitor:
+    build: ./asa-vpn-monitor
+    container_name: suite-asa-vpn-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8080"]
+    env_file:
+      - .env
+    volumes:
+      - ./asa-vpn-monitor/config.yaml:/app/config.yaml:ro
+      - ./asa-vpn-monitor/data:/app/data
+    # 如需接收外部 ASA Syslog，請取消下列註解：
+    # ports:
+    #   - "1514:1514/udp"
+    networks:
+      - monitor-net
+
+  fortiwan-monitor:
+    build: ./fortiwan-monitor
+    container_name: suite-fortiwan-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8081"]
+    env_file:
+      - .env
+    volumes:
+      - ./fortiwan-monitor/config.yaml:/app/config.yaml:ro
+      - ./fortiwan-monitor/data:/app/data
+    # 如需接收外部 FortiWAN Syslog，請取消下列註解：
+    # ports:
+    #   - "514:514/udp"
+    networks:
+      - monitor-net
+
+  proxmox-monitor:
+    build: ./proxmox-monitor
+    container_name: suite-proxmox-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8082"]
+    env_file:
+      - .env
+    volumes:
+      - ./proxmox-monitor/config.yaml:/app/config.yaml:ro
+      - ./proxmox-monitor/data:/app/data
+    networks:
+      - monitor-net
+
+  vsphere-monitor:
+    build: ./vsphere-monitor
+    container_name: suite-vsphere-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8083"]
+    env_file:
+      - .env
+    volumes:
+      - ./vsphere-monitor/config.yaml:/app/config.yaml:ro
+      - ./vsphere-monitor/data:/app/data
+    networks:
+      - monitor-net
+
+  hardware-nas-monitor:
+    build: ./hardware-nas-monitor
+    container_name: suite-hardware-nas-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8084"]
+    env_file:
+      - .env
+    volumes:
+      - ./hardware-nas-monitor/config.yaml:/app/config.yaml:ro
+      - ./hardware-nas-monitor/data:/app/data
+    networks:
+      - monitor-net
+
+  guest-service-monitor:
+    build: ./guest-service-monitor
+    container_name: suite-guest-service-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8085"]
+    env_file:
+      - .env
+    volumes:
+      - ./guest-service-monitor/config.yaml:/app/config.yaml:ro
+      - ./guest-service-monitor/data:/app/data
+    networks:
+      - monitor-net
+
+  network-monitor:
+    build: ./network-monitor
+    container_name: suite-network-monitor
+    restart: unless-stopped
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8086"]
+    env_file:
+      - .env
+    volumes:
+      - ./network-monitor/config.yaml:/app/config.yaml:ro
+      - ./network-monitor/data:/app/data
+    networks:
+      - monitor-net
+
+  portal:
+    build: ./portal
+    container_name: suite-sso-portal
+    restart: unless-stopped
+    depends_on:
+      - asa-vpn-monitor
+      - fortiwan-monitor
+      - proxmox-monitor
+      - vsphere-monitor
+      - hardware-nas-monitor
+      - guest-service-monitor
+      - network-monitor
+    command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8088"]
+    env_file:
+      - .env
+    ports:
+      - "${PORTAL_BIND_ADDR:-0.0.0.0}:8088:8088"
+    volumes:
+      - ./portal/config.yaml:/app/config.yaml:ro
+    networks:
+      - monitor-net
+
+  telegram-notifier:
+    build: ./telegram-notifier
+    container_name: suite-telegram-notifier
+    restart: unless-stopped
+    profiles: ["telegram"]
+    depends_on:
+      - asa-vpn-monitor
+      - fortiwan-monitor
+      - proxmox-monitor
+      - vsphere-monitor
+      - hardware-nas-monitor
+      - guest-service-monitor
+      - network-monitor
+    env_file:
+      - .env
+    volumes:
+      - ./telegram-notifier/config.yaml:/app/config.yaml:ro
+      - ./telegram-notifier/data:/app/data
+    networks:
+      - monitor-net
+
+networks:
+  monitor-net:
+    driver: bridge

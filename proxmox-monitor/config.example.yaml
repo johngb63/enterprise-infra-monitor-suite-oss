@@ -1,0 +1,182 @@
+# Proxmox VE Cluster + iSCSI/NFS + PBS 全方位即時監控系統設定檔範本
+# 複製為 config.yaml 後依現場環境修改（建議搭配環境變數管理機敏資訊，避免明文存檔）
+
+app:
+  # true = 離線模擬模式（無須連線真實 PVE/PBS，內建 2->3 節點 Cluster、SA3400D iSCSI、NFS 與 PBS 擬真情境）
+  demo_mode: false
+  host: "0.0.0.0"
+  port: 8082
+  database_path: "./data/proxmox_monitor.db"
+  # 歷史快照、告警紀錄保留天數（建議 14～30 天）
+  retention_days: 30
+  timezone: "Asia/Taipei"
+  # 遠端網頁存取驗證（建議部署在公司內網主機後開啟，可用 WEB_AUTH_PASSWORD 覆寫）
+  web_auth:
+    enabled: false
+    username: "admin"
+    password: "CHANGE_ME"
+    # true = /metrics 也要求 Basic Auth（若僅靠防火牆放行 Prometheus IP 可保持 false）
+    protect_metrics: false
+
+# ── 跨系統監控戰情室統一導覽列（點選頂部按鈕一鍵互切） ──
+portal_links:
+  - id: "asa"
+    label: "Cisco ASA VPN"
+    url: "http://127.0.0.1:8080"
+    icon: "shield"
+  - id: "fortiwan"
+    label: "FortiWAN 流量/資安"
+    url: "http://127.0.0.1:8081"
+    icon: "globe"
+  - id: "proxmox"
+    label: "Proxmox VE Cluster"
+    url: "http://127.0.0.1:8082"
+    icon: "server"
+  - id: "vsphere"
+    label: "VMware vSphere 6.5"
+    url: "http://127.0.0.1:8083"
+    icon: "layers"
+
+# ── 1. Proxmox VE REST API（主軸：唯讀 PVEAuditor API Token，零侵入免裝 Agent） ──
+proxmox:
+  cluster_name: "PVE-PROD-CLUSTER"
+  # 填入 Cluster 內任一或多台 Node 的 API 端點（系統自動故障切換 Failover，某台關機自動換下一台查）
+  api_endpoints:
+    - "https://192.168.10.11:8006"
+    - "https://192.168.10.12:8006"
+    # 月底第 3 台加入後直接取消註解即可，Cluster 內 Node 也會自動探索
+    # - "https://192.168.10.13:8006"
+  # 預期完整 Cluster 節點數（目前 2 台、月底預計 3 台；設為 3 可顯示擴充就緒度與 Quorum 提醒）
+  expected_nodes: 3
+  # 唯讀 API Token（格式：<user>@<realm>!<token_id>，建議搭配環境變數 PVE_TOKEN_SECRET）
+  token_id: "monitor@pve!readonly"
+  token_secret: "CHANGE_ME"
+  verify_ssl: false
+  # 合規進階：可填 PVE Root CA 憑證檔路徑（例如 /etc/proxmox-monitor/pve-root-ca.pem）以啟用嚴格 TLS 驗證
+  ca_bundle_path: ""
+  timeout_seconds: 12
+  poll_interval_seconds: 30
+  # 是否深度查詢每台 VM 的詳細設定檔（檢查 Guest Agent、ISO 掛載、Cache、Discard、CPU Type、快照）
+  collect_vm_config: true
+  # 是否查詢實體磁碟 SMART 與 SSD Wearout
+  collect_node_disks: true
+  # 是否查詢各 Node 的 TLS 憑證到期日
+  collect_certificates: true
+  # 節點備註（可選，例如硬體型號或機櫃位置）
+  node_notes:
+    pve-01: "主力節點 #1（10G iSCSI -> SA3400D）"
+    pve-02: "主力節點 #2（10G iSCSI -> SA3400D）"
+    pve-03: "月底擴充第 3 節點"
+  # 標記關鍵 DB / 不可開 Balloon / 需嚴格監控 RPO 的 VM（依 VMID 或名稱關鍵字）
+  critical_vm_keywords:
+    - "DataBase"
+    - "AP-"
+    - "CentSrv"
+    - "PBS"
+    - "DB"
+    - "SQL"
+    - "DC"
+    - "ERP"
+  # 略過空間/離線告警的儲存類型（例如 ESXi 遷移用掛載）
+  ignore_storage_types:
+    - "esxi"
+  # 排除於「未納入備份裸奔 VM」告警的名稱關鍵字（例如 PBS 本身 VM）
+  backup_exclude_vm_keywords:
+    - "PBS"
+  # 額外獨立 PVE 單機（吃本地硬碟、尚未加入主 Cluster），統一在同一個戰情室監控且不混算主 Cluster Quorum/N-1
+  extra_nodes: []
+  # extra_nodes:
+  #   - name: "pve-36"
+  #     endpoint: "https://192.168.10.36:8006"
+  #     token_id: "monitor@pve!readonly"
+  #     token_secret_env: "PVE_36_TOKEN_SECRET"
+  #     token_secret: ""
+  #     verify_ssl: false
+  #     note: "獨立單機（本地硬碟）"
+
+# ── 2. SSH 唯讀深層採集（iSCSI / Multipath / LVM-Thin Metadata / NFS 延遲 / OOM / NTP） ──
+ssh:
+  enabled: false
+  port: 22
+  username: "pve-monitor"
+  # 強烈建議使用專用唯讀 SSH Key（~/.ssh/id_ed25519），或以環境變數 PVE_SSH_PASSWORD 覆寫
+  key_path: ""
+  password: ""
+  # 合規推薦（極致鎖死模式）：PVE 端以 authorized_keys command="/usr/local/sbin/pve-monitor-probe" 鎖死單一唯讀腳本
+  forced_command_mode: true
+  # 合規進階：設為 true 時強制驗證 SSH known_hosts 防範 MITM
+  strict_host_key_checking: false
+  known_hosts_path: ""
+  timeout_seconds: 12
+  # 節點名稱對應的 SSH IP（若留空則嘗試從 api_endpoints 或節點名稱解析）
+  node_hosts:
+    pve-01: "192.168.10.11"
+    pve-02: "192.168.10.12"
+    # pve-03: "192.168.10.13"
+  # 預期每個 Multipath LUN 至少應有幾條 Active/Ready 路徑（例如 SA3400D 雙控 x 雙線 = 2 或 4）
+  expected_multipath_paths: 2
+  # 要量測回應延遲的 NFS 掛載點前綴（預設自動偵測 /mnt/pve/* 中類型為 nfs/nfs4 的掛載）
+  nfs_mount_prefix: "/mnt/pve/"
+
+# ── 3. Proxmox Backup Server (PBS) REST API（可選，唯讀 Audit Token） ──
+pbs:
+  enabled: false
+  name: "PBS-HQ"
+  endpoint: "https://192.168.10.20:8007"
+  # PBS API Token（格式：<user>@pbs!<token_id>，建議搭配環境變數 PBS_TOKEN_SECRET）
+  token_id: "monitor@pbs!readonly"
+  token_secret: "CHANGE_ME"
+  verify_ssl: false
+  timeout_seconds: 12
+  # 若留空則自動探索 PBS 上所有 Datastore
+  datastores: []
+
+# ── 4. 告警門檻設定 ──
+alerts:
+  # Host 效能門檻
+  node_cpu_warn_pct: 80
+  node_cpu_crit_pct: 92
+  node_iowait_warn_pct: 12
+  node_iowait_crit_pct: 25
+  node_ram_warn_pct: 85
+  node_ram_crit_pct: 94
+  node_swap_warn_pct: 25
+  # 儲存與 Thin Pool 門檻
+  storage_warn_pct: 80
+  storage_crit_pct: 90
+  lvm_thin_meta_warn_pct: 70
+  lvm_thin_meta_crit_pct: 85
+  nfs_latency_warn_ms: 150
+  nfs_latency_crit_ms: 500
+  # SSD 磨損剩餘度 / Wearout 告警門檻（% 已磨損）
+  ssd_wearout_warn_pct: 80
+  ssd_wearout_crit_pct: 90
+  # 遺忘快照稽核天數（超過此天數未刪的 VM 快照觸發提醒）
+  snapshot_max_age_days: 7
+  # 備份 RPO 門檻（小時：超過 26 小時黃燈、50 小時紅燈）
+  backup_rpo_warn_hours: 26
+  backup_rpo_crit_hours: 50
+  # TLS 憑證到期提前預警天數
+  cert_expire_warn_days: 30
+  # NTP 時差告警門檻（秒）
+  ntp_offset_warn_seconds: 1.0
+  # VM 資源門檻
+  vm_cpu_warn_pct: 85
+  vm_ram_warn_pct: 90
+
+# ── 5. Microsoft Teams Webhook 告警推播（支援 Power Automate Workflows Adaptive Card 與舊版 MessageCard） ──
+teams:
+  enabled: false
+  # 建議以環境變數 TEAMS_WEBHOOK_URL 覆寫，避免機敏 URL 寫死於設定檔
+  webhook_url: ""
+  # "adaptive_card"（推薦：新版 Microsoft Teams Workflows / Power Automate Webhook）
+  # "message_card" （舊版 Office 365 Connector Incoming Webhook）
+  format: "adaptive_card"
+  # 最低推播等級："warning" 或 "critical"
+  min_severity: "warning"
+  # 同一則告警重複推播冷卻時間（分鐘），避免告警風暴
+  cooldown_minutes: 30
+  # 告警解除恢復正常時是否自動發送「已恢復」綠色通知
+  notify_on_resolve: true
+  # 儀表板連結（會顯示在 Teams 卡片底部的「開啟戰情室」按鈕）
+  dashboard_url: "http://127.0.0.1:8082"

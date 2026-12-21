@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FortiWAN (FWN1000B) 即時監控儀表板</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(234, 179, 8, 0.18); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .badge-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, select, input[type="text"] {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #273449; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+
+    main { max-width: 96vw; margin: 0 auto; padding: 18px 20px 44px; }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 14px;
+    }
+    .alert-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .alert-item {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .alert-critical { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .alert-warning { background: rgba(234, 179, 8, 0.14); border: 1px solid rgba(234, 179, 8, 0.42); color: #fef08a; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .kpi-value { font-size: 26px; font-weight: 700; color: #f8fafc; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; color: #f8fafc; }
+
+    .chart-box {
+      width: 100%;
+      height: 210px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--panel-alt);
+      position: sticky;
+      top: 0;
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .clickable { color: var(--accent); cursor: pointer; text-decoration: underline; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .empty { color: var(--muted); text-align: center; padding: 28px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .portal-bar { background: #0b1120; border-bottom: 1px solid var(--border); padding: 6px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+    .portal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .portal-title { color: var(--muted); font-weight: 600; margin-right: 6px; }
+    .portal-link { color: #cbd5e1; text-decoration: none; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; background: rgba(30, 41, 59, 0.65); transition: all 0.15s; }
+    .portal-link:hover { border-color: var(--accent); color: #fff; background: rgba(56, 189, 248, 0.14); }
+    .portal-link.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #7dd3fc; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="portal-bar">
+    <div class="portal-nav" id="portal-nav">
+      <span class="portal-title">維運戰情室切換：</span>
+      <a class="portal-link" data-port="8080" href="http://127.0.0.1:8080" target="_blank" rel="noopener">Cisco ASA VPN</a>
+      <a class="portal-link active" href="#">FortiWAN 流量/資安</a>
+      <a class="portal-link" data-port="8082" href="http://127.0.0.1:8082" target="_blank" rel="noopener">Proxmox VE Cluster</a>
+      <a class="portal-link" data-port="8083" href="http://127.0.0.1:8083" target="_blank" rel="noopener">VMware vSphere 6.5</a>
+    </div>
+  </div>
+  <script>
+    (function(){
+      const h = window.location.hostname || "127.0.0.1";
+      const proto = window.location.protocol || "http:";
+      document.querySelectorAll("#portal-nav a[data-port]").forEach(a => {
+        a.href = `${proto}//${h}:${a.dataset.port}`;
+      });
+    })();
+  </script>
+  <header>
+    <div class="brand">
+      <h1 id="deviceTitle">FortiWAN 即時監控儀表板</h1>
+      <span id="statusBadge" class="badge badge-info">載入中...</span>
+      <span id="demoBadge" class="badge badge-purple" style="display:none;">離線模擬模式</span>
+      <span id="modelBadge" class="badge badge-muted">FWN1000B</span>
+    </div>
+    <div class="toolbar">
+      <a class="btn" id="btnSecurityCenter" href="/security" style="border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fecaca;">🛡️ 資安事件中心 <span id="secBadgeCount" class="badge badge-muted">-</span></a>
+      <a class="btn" id="btnAsaLink" href="#" target="_blank" style="display:none;">🔗 ASA 5525 監控</a>
+      <select id="refreshInterval" title="自動更新頻率">
+        <option value="10000">每 10 秒更新</option>
+        <option value="15000" selected>每 15 秒更新</option>
+        <option value="30000">每 30 秒更新</option>
+        <option value="0">暫停自動更新</option>
+      </select>
+      <button class="btn btn-primary" id="btnPollNow">立即輪詢</button>
+      <a class="btn" href="/api/export/interfaces.csv">匯出介面 CSV</a>
+      <a class="btn" href="/api/export/syslog.csv">匯出 Syslog CSV</a>
+      <a class="btn" href="/api/export/snapshot.json" target="_blank">快照 JSON</a>
+      <a class="btn" href="/metrics" target="_blank">Prometheus</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta-bar" id="metaBar">
+      <span>設備位址：<strong id="metaHost">-</strong></span>
+      <span>韌體版本：<strong id="metaFirmware">-</strong></span>
+      <span>序號：<strong id="metaSerial">-</strong></span>
+      <span>最後輪詢：<strong id="metaTime">-</strong></span>
+      <span>Syslog 監聽：<strong id="metaSyslog">-</strong></span>
+    </div>
+
+    <div id="alertStack" class="alert-stack"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">WAN 即時總頻寬（進 / 出）</div>
+        <div class="kpi-value" id="kpiWanBw">-</div>
+        <div class="kpi-sub" id="kpiWanSub">線路狀態：-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">即時連線數 / PPS</div>
+        <div class="kpi-value" id="kpiConns">-</div>
+        <div class="kpi-sub" id="kpiPps">PPS：-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">CPU / 記憶體使用率</div>
+        <div class="kpi-value" id="kpiCpu">-</div>
+        <div class="kpi-sub" id="kpiMemDisk">記憶體：- ｜ 硬碟：-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">連續運行時間（Uptime）</div>
+        <div class="kpi-value" style="font-size:21px;" id="kpiUptime">-</div>
+        <div class="kpi-sub" id="kpiVrrp">HA / VRRP：-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">24h 防火牆阻擋（DENY）</div>
+        <div class="kpi-value" id="kpiDeny">-</div>
+        <div class="kpi-sub" id="kpiScanners">高風險掃描來源 IP：-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">24h Syslog 總事件數</div>
+        <div class="kpi-value" id="kpiSyslogTotal">-</div>
+        <div class="kpi-sub" id="kpiSyslogSub">FW ACCEPT / AR 異常：-</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">24 小時即時趨勢</h2>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="chartModeBw">WAN 頻寬 (Mbps)</button>
+          <button class="btn" id="chartModeLoad">連線數 &amp; CPU%</button>
+        </div>
+      </div>
+      <div class="chart-box" id="trendChart"></div>
+      <div class="chart-legend" id="chartLegend"></div>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="tab-wan">WAN 與實體介面</button>
+        <button class="tab" data-tab="tab-scanners">高風險來源 IP 情報</button>
+        <button class="tab" data-tab="tab-vips">VIP / 服務存取統計</button>
+        <button class="tab" data-tab="tab-syslog">即時 Syslog 事件</button>
+      </div>
+
+      <!-- Tab 1: WAN + Interfaces -->
+      <div id="tab-wan" class="tab-panel active">
+        <h3 class="card-title" style="margin-bottom:10px;">WAN 線路狀態（WAN Link State）</h3>
+        <div class="table-wrap" style="margin-bottom:20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>WAN</th>
+                <th>狀態</th>
+                <th>IPv4 位址</th>
+                <th>備註</th>
+                <th class="num">即時入向 (Mbps)</th>
+                <th class="num">即時出向 (Mbps)</th>
+                <th class="num">合計 (Mbps)</th>
+                <th class="num">累積流量 (GB)</th>
+              </tr>
+            </thead>
+            <tbody id="wanTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="card-title" style="margin-bottom:10px;">實體與邏輯介面（IF-MIB）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Idx</th>
+                <th>介面名稱</th>
+                <th>說明 / Alias</th>
+                <th>管理 / 連線狀態</th>
+                <th class="num">速率 (Mbps)</th>
+                <th class="num">入向 (Mbps)</th>
+                <th class="num">出向 (Mbps)</th>
+                <th class="num">入/出 PPS</th>
+                <th class="num">錯誤 (In/Out)</th>
+                <th class="num">丟包 (In/Out)</th>
+              </tr>
+            </thead>
+            <tbody id="ifTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Source IP Intelligence -->
+      <div id="tab-scanners" class="tab-panel">
+        <div class="filter-row">
+          <input type="text" id="intelSearch" placeholder="搜尋來源 IP 或目標 VIP:Port..." style="min-width:260px;" />
+          <label style="font-size:13px; color:var(--muted); cursor:pointer;">
+            <input type="checkbox" id="intelOnlyRisk" /> 只顯示高風險掃描來源
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>風險狀態</th>
+                <th>來源 IP（點選查日誌）</th>
+                <th class="num">近視窗 DENY</th>
+                <th class="num">24h DENY</th>
+                <th class="num">24h ACCEPT</th>
+                <th class="num">24h 選路 (AR)</th>
+                <th class="num">24h NAT</th>
+                <th>常存取目標 VIP:Port</th>
+                <th>最後出現時間</th>
+              </tr>
+            </thead>
+            <tbody id="intelTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: VIP Access Stats -->
+      <div id="tab-vips" class="tab-panel">
+        <h3 class="card-title" style="margin-bottom:10px;">對外 VIP 轉換命中統計（NAT / DNAT）</h3>
+        <div class="table-wrap" style="margin-bottom:20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>公網 VIP（點選查日誌）</th>
+                <th>對應內網主機</th>
+                <th class="num">24h 命中次數</th>
+                <th>最後命中時間</th>
+              </tr>
+            </thead>
+            <tbody id="dnatVipTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="card-title" style="margin-bottom:10px;">防火牆目的 IP / Port 存取與阻擋統計（FW）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>目的 IP（FW 規則後）</th>
+                <th class="num">Port</th>
+                <th>協定</th>
+                <th class="num">放行 (ACCEPT)</th>
+                <th class="num">阻擋 (DENY)</th>
+                <th class="num">不重複來源 IP</th>
+                <th class="num">紀錄封包總量</th>
+                <th>最後命中時間</th>
+              </tr>
+            </thead>
+            <tbody id="vipTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 4: Realtime Syslog -->
+      <div id="tab-syslog" class="tab-panel">
+        <div class="filter-row">
+          <input type="text" id="syslogSearch" placeholder="搜尋 IP、NAT、關鍵字..." style="min-width:220px;" />
+          <select id="syslogTypeFilter">
+            <option value="">全部類型</option>
+            <option value="SYS">SYS (System Log)</option>
+            <option value="FW">FW (Firewall Log)</option>
+            <option value="NAT">NAT (NAT Log)</option>
+            <option value="AR">AR (Auto &amp; Persistent Routing)</option>
+            <option value="VS">VS (Virtual Server)</option>
+            <option value="BM">BM (Bandwidth Management)</option>
+            <option value="CL">CL (Connection Limit)</option>
+            <option value="CR">CR (Cache Redirect)</option>
+            <option value="MH">MH (Multihoming)</option>
+            <option value="BL">BL (Backup Line)</option>
+            <option value="TR">TR (Tunnel Routing)</option>
+          </select>
+          <select id="syslogActionFilter">
+            <option value="">全部動作</option>
+            <option value="DENY">DENY (阻擋)</option>
+            <option value="ACCEPT">ACCEPT (放行)</option>
+            <option value="NAT">NAT</option>
+            <option value="ROUTE_FAIL">ROUTE_FAIL (AR=NONE)</option>
+            <option value="WAN_FAIL">WAN_FAIL</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button class="btn btn-primary" id="btnSyslogRefresh">查詢</button>
+          <button class="btn" id="btnSyslogClear">清除篩選</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>時間</th>
+                <th>類型</th>
+                <th>動作</th>
+                <th>協定</th>
+                <th>來源 IP:Port</th>
+                <th>目的 IP:Port</th>
+                <th>NAT / WAN</th>
+                <th>訊息摘要</th>
+              </tr>
+            </thead>
+            <tbody id="syslogTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let latestOverview = null;
+    let chartMode = "bw";
+    let timerId = null;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString("zh-TW", { hour12: false });
+    }
+
+    function fmtNum(n) {
+      if (n === null || n === undefined) return "-";
+      return Number(n).toLocaleString("zh-TW");
+    }
+
+    function fmtBytes(b) {
+      const v = Number(b || 0);
+      if (v >= 1e9) return (v / 1e9).toFixed(2) + " GB";
+      if (v >= 1e6) return (v / 1e6).toFixed(2) + " MB";
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + " KB";
+      return v + " B";
+    }
+
+    function statusBadge(st) {
+      const s = String(st || "").toLowerCase();
+      if (s === "ok" || s === "up") return `<span class="badge badge-ok">${esc(s.toUpperCase())}</span>`;
+      if (s === "backup" || s === "degraded") return `<span class="badge badge-warn">${esc(s.toUpperCase())}</span>`;
+      if (s === "failed" || s === "down" || s === "error") return `<span class="badge badge-err">${esc(s.toUpperCase())}</span>`;
+      return `<span class="badge badge-muted">${esc(s || "-")}</span>`;
+    }
+
+    function renderAlerts(alerts, collectorErrors) {
+      const stack = document.getElementById("alertStack");
+      const items = [...(alerts || [])];
+      for (const err of (collectorErrors || [])) {
+        items.unshift({ level: "critical", title: "採集異常", detail: err });
+      }
+      if (!items.length) {
+        stack.innerHTML = "";
+        return;
+      }
+      stack.innerHTML = items.map(a => `
+        <div class="alert-item ${a.level === "critical" ? "alert-critical" : "alert-warning"}">
+          <strong>${a.level === "critical" ? "🚨 嚴重告警" : "⚠️ 警示"}：${esc(a.title)}</strong>
+          <span>${esc(a.detail)}</span>
+        </div>
+      `).join("");
+    }
+
+    function renderChart(trend) {
+      const box = document.getElementById("trendChart");
+      const legend = document.getElementById("chartLegend");
+      if (!trend || trend.length < 2) {
+        box.innerHTML = `<div class="empty">累積至少 2 筆輪詢紀錄後自動繪製 24 小時趨勢圖</div>`;
+        legend.innerHTML = "";
+        return;
+      }
+      const w = Math.max(520, Math.floor((box.clientWidth || 960) - 16));
+      const h = Math.max(175, Math.floor((box.clientHeight || 195) - 16));
+      const padL = 54, padR = chartMode === "load" ? 48 : 18, padT = 16, padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      let s1 = [], s2 = [], label1 = "", label2 = "", color1 = "#38bdf8", color2 = "#22c55e", unit = "Mbps";
+      if (chartMode === "bw") {
+        s1 = trend.map(p => Number(p.wan_in_mbps || 0));
+        s2 = trend.map(p => Number(p.wan_out_mbps || 0));
+        label1 = "WAN 入向 (Mbps)";
+        label2 = "WAN 出向 (Mbps)";
+        color1 = "#38bdf8";
+        color2 = "#22c55e";
+        unit = "Mbps";
+      } else {
+        s1 = trend.map(p => Number(p.connections || 0));
+        s2 = trend.map(p => Number(p.cpu_usage_pct || 0));
+        label1 = "連線數 (左軸)";
+        label2 = "CPU 使用率 (右軸 %)";
+        color1 = "#a855f7";
+        color2 = "#eab308";
+        unit = "";
+      }
+
+      const max1 = Math.max(10, ...s1) * 1.15;
+      const max2 = chartMode === "bw" ? max1 : 100;
+
+      const toPath = (arr, maxV) => arr.map((v, i) => {
+        const x = padL + (i / (arr.length - 1)) * plotW;
+        const y = padT + plotH - (Math.min(v, maxV) / maxV) * plotH;
+        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
+        const y = padT + plotH * (1 - r);
+        const val = (max1 * r).toFixed(0);
+        const rightLbl = chartMode === "load"
+          ? `<text x="${w - padR + 8}" y="${y + 4}" fill="#eab308" font-size="11" text-anchor="start">${Math.round(r * 100)}%</text>`
+          : "";
+        return `
+          <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#334155" stroke-dasharray="3,3" />
+          <text x="${padL - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${val}</text>
+          ${rightLbl}
+        `;
+      }).join("");
+
+      const firstTime = fmtTime(trend[0].collected_at).split(" ").pop();
+      const midTime = fmtTime(trend[Math.floor(trend.length / 2)].collected_at).split(" ").pop();
+      const lastTime = fmtTime(trend[trend.length - 1].collected_at).split(" ").pop();
+
+      box.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block;width:100%;height:100%;">
+          ${gridLines}
+          <path d="${toPath(s1, max1)}" fill="none" stroke="${color1}" stroke-width="2.4" />
+          <path d="${toPath(s2, max2)}" fill="none" stroke="${color2}" stroke-width="2.2" />
+          <text x="${padL}" y="${h - 6}" fill="#94a3b8" font-size="11">${esc(firstTime)}</text>
+          <text x="${padL + plotW / 2}" y="${h - 6}" fill="#94a3b8" font-size="11" text-anchor="middle">${esc(midTime)}</text>
+          <text x="${w - padR}" y="${h - 6}" fill="#94a3b8" font-size="11" text-anchor="end">${esc(lastTime)}</text>
+        </svg>
+      `;
+
+      const cur1 = s1[s1.length - 1];
+      const cur2 = s2[s2.length - 1];
+      legend.innerHTML = `
+        <span><i class="legend-dot" style="background:${color1}"></i>${label1}：<strong>${cur1} ${unit}</strong></span>
+        <span><i class="legend-dot" style="background:${color2}"></i>${label2}：<strong>${cur2} ${chartMode === "bw" ? unit : "%"}</strong></span>
+        <span>資料點數：${trend.length}</span>
+      `;
+    }
+
+    function renderOverview(data) {
+      latestOverview = data;
+      const snap = data.snapshot;
+      const sys = snap ? snap.system : {};
+      const sum = data.syslog_summary || {};
+      const intel = data.source_ip_intel || [];
+
+      document.getElementById("deviceTitle").textContent = `${snap ? snap.device_name : "FortiWAN"} 即時監控儀表板`;
+      const asaBtn = document.getElementById("btnAsaLink");
+      if (data.asa_monitor_url) {
+        asaBtn.href = data.asa_monitor_url;
+        asaBtn.style.display = "inline-flex";
+      }
+      document.getElementById("modelBadge").textContent = sys.model || "FWN1000B";
+      document.getElementById("demoBadge").style.display = data.demo_mode ? "inline-block" : "none";
+
+      const stBadge = document.getElementById("statusBadge");
+      const st = snap ? snap.collector_status : "initializing";
+      stBadge.className = "badge " + (st === "ok" ? "badge-ok" : st === "degraded" ? "badge-warn" : "badge-err");
+      stBadge.textContent = st === "ok" ? "採集正常" : st === "degraded" ? "部分異常" : "連線異常";
+
+      document.getElementById("metaHost").textContent = snap ? snap.device_host : "-";
+      document.getElementById("metaFirmware").textContent = sys.firmware_version || "-";
+      document.getElementById("metaSerial").textContent = sys.serial_number || "-";
+      document.getElementById("metaTime").textContent = snap ? fmtTime(snap.collected_at) : "-";
+      document.getElementById("metaSyslog").textContent = data.demo_mode
+        ? "模擬事件中"
+        : (data.syslog_listening ? `UDP ${data.syslog_udp_port} 監聽中` : `UDP ${data.syslog_udp_port} 未啟動`);
+
+      const sb = data.security_badge || {};
+      const secBtn = document.getElementById("btnSecurityCenter");
+      const secCnt = document.getElementById("secBadgeCount");
+      if (sb.action_required_count > 0) {
+        secBtn.style.borderColor = "rgba(239,68,68,0.6)";
+        secBtn.style.background = "rgba(239,68,68,0.16)";
+        secBtn.style.color = "#fecaca";
+        secCnt.className = "badge badge-err";
+        secCnt.textContent = `需處理 ${sb.action_required_count}`;
+      } else if (sb.blocked_count > 0) {
+        secBtn.style.borderColor = "rgba(34,197,94,0.5)";
+        secBtn.style.background = "rgba(34,197,94,0.12)";
+        secBtn.style.color = "#bbf7d0";
+        secCnt.className = "badge badge-ok";
+        secCnt.textContent = `已攔截 ${sb.blocked_count}`;
+      } else {
+        secBtn.style.borderColor = "rgba(34,197,94,0.45)";
+        secBtn.style.background = "rgba(34,197,94,0.12)";
+        secBtn.style.color = "#bbf7d0";
+        secCnt.className = "badge badge-ok";
+        secCnt.textContent = "正常";
+      }
+
+      renderAlerts(data.alerts_active, snap ? snap.collector_errors : []);
+
+      // KPIs
+      const wans = snap ? (snap.wan_links || []) : [];
+      const inSum = wans.reduce((a, w) => a + Number(w.in_mbps || 0), 0);
+      const outSum = wans.reduce((a, w) => a + Number(w.out_mbps || 0), 0);
+      const wanUp = wans.filter(w => w.status === "ok").length;
+      document.getElementById("kpiWanBw").textContent = `${inSum.toFixed(1)} / ${outSum.toFixed(1)} Mbps`;
+      document.getElementById("kpiWanSub").textContent = `正常線路：${wanUp} / ${wans.length}（總計 ${(inSum + outSum).toFixed(1)} Mbps）`;
+
+      document.getElementById("kpiConns").textContent = sys.connections !== null && sys.connections !== undefined ? fmtNum(sys.connections) : "N/A";
+      const usersTxt = sys.active_users !== null && sys.active_users !== undefined ? ` ｜ 活躍內網 IP：${fmtNum(sys.active_users)}` : "";
+      document.getElementById("kpiPps").textContent = `PPS：${sys.pps !== null && sys.pps !== undefined ? fmtNum(sys.pps) : "N/A"}${usersTxt}`;
+
+      document.getElementById("kpiCpu").textContent = sys.cpu_usage_pct !== null && sys.cpu_usage_pct !== undefined ? `${sys.cpu_usage_pct}%` : "N/A";
+      const memTxt = sys.memory_usage_pct !== null && sys.memory_usage_pct !== undefined ? `${sys.memory_usage_pct}%` : "N/A";
+      const diskTxt = sys.disk_used_mb !== null && sys.disk_total_mb ? `${(sys.disk_used_mb).toFixed(0)}MB / ${(sys.disk_total_mb / 1024).toFixed(0)}GB` : (sys.disk_usage_pct !== null && sys.disk_usage_pct !== undefined ? `${sys.disk_usage_pct}%` : "N/A");
+      document.getElementById("kpiMemDisk").textContent = `記憶體：${memTxt} ｜ 硬碟：${diskTxt}`;
+
+      document.getElementById("kpiUptime").textContent = sys.uptime_text || "-";
+      document.getElementById("kpiVrrp").textContent = `HA / VRRP：${sys.vrrp_state || "-"}`;
+
+      const scanners = intel.filter(x => x.suspected_scanner);
+      document.getElementById("kpiDeny").textContent = fmtNum(sum.fw_deny_24h || 0);
+      document.getElementById("kpiScanners").textContent = `高風險掃描來源 IP：${scanners.length} 個`;
+
+      document.getElementById("kpiSyslogTotal").textContent = fmtNum(sum.total_24h || 0);
+      const byType = sum.by_type || {};
+      document.getElementById("kpiSyslogSub").textContent = `AR 選路 ${fmtNum(byType.AR || 0)} ｜ NAT ${fmtNum(byType.NAT || 0)} ｜ AR 失敗 ${fmtNum(sum.ar_route_fail_24h || 0)}`;
+
+      renderChart(data.trend_24h || []);
+
+      // WAN Table
+      const wanTbody = document.getElementById("wanTableBody");
+      if (!wans.length) {
+        wanTbody.innerHTML = `<tr><td colspan="8" class="empty">尚無 WAN 狀態資料</td></tr>`;
+      } else {
+        wanTbody.innerHTML = wans.map(w => `
+          <tr>
+            <td><strong>${esc(w.name)}</strong> (#${w.wan_index})</td>
+            <td>${statusBadge(w.status)}</td>
+            <td class="mono">${esc(w.ipv4_address || "-")}</td>
+            <td>${esc(w.note || "-")}</td>
+            <td class="num mono">${Number(w.in_mbps || 0).toFixed(2)}</td>
+            <td class="num mono">${Number(w.out_mbps || 0).toFixed(2)}</td>
+            <td class="num mono"><strong>${Number(w.total_mbps || 0).toFixed(2)}</strong></td>
+            <td class="num mono">${(Number(w.total_octets || 0) / 1e9).toFixed(2)}</td>
+          </tr>
+        `).join("");
+      }
+
+      // Interfaces Table
+      const ifaces = snap ? (snap.interfaces || []) : [];
+      const ifTbody = document.getElementById("ifTableBody");
+      if (!ifaces.length) {
+        ifTbody.innerHTML = `<tr><td colspan="10" class="empty">尚無介面資料</td></tr>`;
+      } else {
+        ifTbody.innerHTML = ifaces.map(i => `
+          <tr>
+            <td class="mono">${i.if_index}</td>
+            <td class="mono"><strong>${esc(i.name)}</strong></td>
+            <td>${esc(i.alias || "-")}</td>
+            <td>${statusBadge(i.oper_status)}${i.admin_status && i.admin_status !== "unknown" && i.admin_status !== i.oper_status ? ` <span style="color:var(--muted);font-size:11px;">(adm: ${esc(i.admin_status)})</span>` : ""}</td>
+            <td class="num mono">${fmtNum(i.speed_mbps)}</td>
+            <td class="num mono">${Number(i.in_mbps || 0).toFixed(2)}</td>
+            <td class="num mono">${Number(i.out_mbps || 0).toFixed(2)}</td>
+            <td class="num mono">${Number(i.in_pps || 0).toFixed(0)} / ${Number(i.out_pps || 0).toFixed(0)}</td>
+            <td class="num mono ${(i.in_errors + i.out_errors) > 0 ? "badge-err" : ""}">${i.in_errors} / ${i.out_errors}</td>
+            <td class="num mono">${i.in_discards} / ${i.out_discards}</td>
+          </tr>
+        `).join("");
+      }
+
+      renderIntelTable();
+
+      // DNAT VIP Table
+      const assetLabels = data.asset_labels || {};
+      const dnats = data.dnat_vip_stats || [];
+      const dnatTbody = document.getElementById("dnatVipTableBody");
+      if (!dnats.length) {
+        dnatTbody.innerHTML = `<tr><td colspan="4" class="empty">尚無 NAT / DNAT VIP 轉換紀錄</td></tr>`;
+      } else {
+        dnatTbody.innerHTML = dnats.map(v => {
+          const lbl = assetLabels[v.vip_ip] || assetLabels[v.internal_ip] || "";
+          const lblTag = lbl ? ` <span class="badge badge-info">${esc(lbl)}</span>` : "";
+          return `
+          <tr>
+            <td class="mono clickable" onclick="jumpToSyslogByDest('${esc(v.vip_ip)}', 'NAT')"><strong>${esc(v.vip_ip)}</strong>${lblTag}</td>
+            <td class="mono">${esc(v.internal_ip || "-")}</td>
+            <td class="num mono" style="color:#38bdf8;"><strong>${fmtNum(v.hit_count)}</strong></td>
+            <td class="mono">${fmtTime(v.last_seen)}</td>
+          </tr>
+        `;
+        }).join("");
+      }
+
+      // VIP / FW Dest Table
+      const vips = data.vip_access_stats || [];
+      const vipTbody = document.getElementById("vipTableBody");
+      if (!vips.length) {
+        vipTbody.innerHTML = `<tr><td colspan="8" class="empty">尚無 Firewall 存取或阻擋紀錄</td></tr>`;
+      } else {
+        vipTbody.innerHTML = vips.map(v => `
+          <tr>
+            <td class="mono clickable" onclick="jumpToSyslogByDest('${esc(v.dest_ip)}', 'FW')">${esc(v.dest_ip)}</td>
+            <td class="num mono">${v.dest_port || "-"}</td>
+            <td>${esc(v.protocol || "-")}</td>
+            <td class="num mono" style="color:#4ade80;">${fmtNum(v.accept_count)}</td>
+            <td class="num mono" style="color:#f87171;">${fmtNum(v.deny_count)}</td>
+            <td class="num mono">${fmtNum(v.unique_sources)}</td>
+            <td class="num mono">${fmtBytes(v.total_bytes)}</td>
+            <td class="mono">${fmtTime(v.last_seen)}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    function renderIntelTable() {
+      const tbody = document.getElementById("intelTableBody");
+      const intel = (latestOverview && latestOverview.source_ip_intel) || [];
+      const kw = document.getElementById("intelSearch").value.trim().toLowerCase();
+      const onlyRisk = document.getElementById("intelOnlyRisk").checked;
+      const filtered = intel.filter(x => {
+        if (onlyRisk && !x.suspected_scanner) return false;
+        if (!kw) return true;
+        return x.source_ip.toLowerCase().includes(kw) || (x.targets || []).join(",").toLowerCase().includes(kw);
+      });
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">查無符合條件的來源 IP 紀錄</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map(x => `
+        <tr>
+          <td>${x.suspected_scanner ? '<span class="badge badge-err">高風險掃描</span>' : (x.deny_24h > 0 ? '<span class="badge badge-warn">有阻擋</span>' : '<span class="badge badge-ok">正常</span>')}</td>
+          <td class="mono clickable" onclick="jumpToSyslogBySource('${esc(x.source_ip)}')">${esc(x.source_ip)}</td>
+          <td class="num mono"><strong>${fmtNum(x.deny_recent)}</strong></td>
+          <td class="num mono" style="color:#f87171;">${fmtNum(x.deny_24h)}</td>
+          <td class="num mono" style="color:#4ade80;">${fmtNum(x.accept_24h)}</td>
+          <td class="num mono" style="color:#7dd3fc;">${fmtNum(x.ar_24h || 0)}</td>
+          <td class="num mono">${fmtNum(x.nat_24h)}</td>
+          <td class="mono" style="font-size:12px;">${esc((x.targets || []).join(", ") || "-")}</td>
+          <td class="mono">${fmtTime(x.last_seen)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadSyslog() {
+      const params = new URLSearchParams({ limit: "200" });
+      const search = document.getElementById("syslogSearch").value.trim();
+      const lt = document.getElementById("syslogTypeFilter").value;
+      const act = document.getElementById("syslogActionFilter").value;
+      if (search) params.set("search", search);
+      if (lt) params.set("log_type", lt);
+      if (act) params.set("action", act);
+
+      const res = await fetch("/api/syslog?" + params.toString());
+      if (!res.ok) return;
+      const data = await res.json();
+      const tbody = document.getElementById("syslogTableBody");
+      const rows = data.events || [];
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">尚無符合條件的 Syslog 事件</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(ev => {
+        const actCls = (ev.severity === "critical" || ev.action === "DENY") ? "badge-err"
+          : (ev.severity === "warning" ? "badge-warn" : "badge-info");
+        const src = ev.source_ip ? `${ev.source_ip}${ev.source_port ? ":" + ev.source_port : ""}` : "-";
+        const dst = ev.dest_ip ? `${ev.dest_ip}${ev.dest_port ? ":" + ev.dest_port : ""}` : "-";
+        const natWan = ev.translated_ip ? `NAT→${ev.translated_ip}` : (ev.wan_index ? `WAN ${ev.wan_index}` : "-");
+        return `
+          <tr>
+            <td class="mono" style="white-space:nowrap;">${fmtTime(ev.received_at)}</td>
+            <td><span class="badge badge-muted">${esc(ev.log_type)}</span></td>
+            <td><span class="badge ${actCls}">${esc(ev.action)}</span></td>
+            <td class="mono">${esc(ev.protocol || "-")}</td>
+            <td class="mono">${esc(src)}</td>
+            <td class="mono">${esc(dst)}</td>
+            <td class="mono">${esc(natWan)}</td>
+            <td class="mono" style="font-size:12px; color:#cbd5e1;">${esc(ev.message)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabId));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+      if (tabId === "tab-syslog") loadSyslog();
+    }
+
+    window.jumpToSyslogBySource = function(ip) {
+      document.getElementById("syslogSearch").value = ip;
+      document.getElementById("syslogTypeFilter").value = "";
+      document.getElementById("syslogActionFilter").value = "";
+      switchTab("tab-syslog");
+    };
+
+    window.jumpToSyslogByDest = function(ip, logType) {
+      document.getElementById("syslogSearch").value = ip;
+      document.getElementById("syslogTypeFilter").value = logType || "FW";
+      document.getElementById("syslogActionFilter").value = "";
+      switchTab("tab-syslog");
+    };
+
+    async function refreshAll() {
+      try {
+        const res = await fetch("/api/overview");
+        if (!res.ok) return;
+        const data = await res.json();
+        renderOverview(data);
+        if (document.getElementById("tab-syslog").classList.contains("active")) {
+          await loadSyslog();
+        }
+      } catch (e) {
+        console.error("更新失敗", e);
+      }
+    }
+
+    function resetTimer() {
+      if (timerId) clearInterval(timerId);
+      const ms = Number(document.getElementById("refreshInterval").value);
+      if (ms > 0) timerId = setInterval(refreshAll, ms);
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("refreshInterval").addEventListener("change", resetTimer);
+    document.getElementById("intelSearch").addEventListener("input", renderIntelTable);
+    document.getElementById("intelOnlyRisk").addEventListener("change", renderIntelTable);
+    document.getElementById("btnSyslogRefresh").addEventListener("click", loadSyslog);
+    document.getElementById("btnSyslogClear").addEventListener("click", () => {
+      document.getElementById("syslogSearch").value = "";
+      document.getElementById("syslogTypeFilter").value = "";
+      document.getElementById("syslogActionFilter").value = "";
+      loadSyslog();
+    });
+    document.getElementById("chartModeBw").addEventListener("click", () => {
+      chartMode = "bw";
+      document.getElementById("chartModeBw").classList.add("btn-primary");
+      document.getElementById("chartModeLoad").classList.remove("btn-primary");
+      if (latestOverview) renderChart(latestOverview.trend_24h || []);
+    });
+    document.getElementById("chartModeLoad").addEventListener("click", () => {
+      chartMode = "load";
+      document.getElementById("chartModeLoad").classList.add("btn-primary");
+      document.getElementById("chartModeBw").classList.remove("btn-primary");
+      if (latestOverview) renderChart(latestOverview.trend_24h || []);
+    });
+    document.getElementById("btnPollNow").addEventListener("click", async () => {
+      const btn = document.getElementById("btnPollNow");
+      btn.disabled = true;
+      btn.textContent = "輪詢中...";
+      try {
+        await fetch("/api/poll-now", { method: "POST" });
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "立即輪詢";
+      }
+    });
+
+    refreshAll();
+    resetTimer();
+  </script>
+</body>
+</html>

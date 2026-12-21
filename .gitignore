@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# 敏感設定與正式環境資料（嚴禁提交至 Git）
+config.yaml
+**/config.yaml
+.env
+*.env
+**/*.env
+data/
+**/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.bak
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

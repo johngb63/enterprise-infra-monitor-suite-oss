@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>機房實體硬體與儲存陣列監控中心</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-alt: #162033; --border: #334155;
+      --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.45; }
+    header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 11px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    h1 { margin: 0; font-size: 17px; color: #f8fafc; }
+    main { max-width: 97vw; margin: 0 auto; padding: 16px 20px 48px; }
+    .btn { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 11px; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: all 0.15s; }
+    .btn:hover { border-color: var(--accent); background: #273449; color: #fff; }
+    .btn.active { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.65); color: #7dd3fc; font-weight: 600; }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-sm { padding: 3px 8px; font-size: 12px; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .badge-ok { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .badge-warn { background: rgba(234,179,8,0.18); color: #facc15; border: 1px solid rgba(234,179,8,0.4); }
+    .badge-err { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .badge-info { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .badge-purple { background: rgba(168,85,247,0.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+    .badge-muted { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.28); }
+
+    .disk-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .disk-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+    }
+    .disk-ok { background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .disk-spare { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+    .disk-bad { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.55); font-weight: 700; }
+
+    .pill-err { display: inline-block; background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); border-radius: 5px; padding: 2px 7px; font-size: 11.5px; margin: 2px 0; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 960px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .kpi-lbl { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 21px; font-weight: 700; color: #f8fafc; margin-top: 3px; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 15px 16px; margin-bottom: 16px; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 15px; font-weight: 600; color: #f8fafc; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 1280px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 820px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+    .host-card { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 9px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; }
+    .host-card.card-crit { border-color: rgba(239,68,68,0.65); background: rgba(239,68,68,0.06); }
+    .host-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 7px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+    .meta-line { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+    .bar-track { width: 100%; height: 6px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid #263246; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { background: var(--panel-alt); color: var(--muted); font-size: 12px; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h1 id="siteTitle">機房實體硬體與儲存陣列監控中心</h1>
+      <span id="metaTime" class="badge badge-muted">載入中...</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a class="btn" href="/metrics" target="_blank">Prometheus /metrics</a>
+      <button class="btn btn-primary" id="pollNowBtn">立即採集</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 頂部 KPI 統計 -->
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <!-- 區塊 1：集中式儲存陣列（Synology SA3400D + Dell MD3820f） -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">集中式儲存陣列（Synology NAS & Dell FC SAN）</h2>
+        <span id="storageBadge" class="badge badge-muted">-</span>
+      </div>
+      <div id="storageContainer"></div>
+    </div>
+
+    <!-- 區塊 2：全機房實體伺服器帶外硬體（Cisco IMC + Dell iDRAC + Fujitsu iRMC 全部統一呈現） -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">全機房實體伺服器帶外硬體（Cisco IMC / Dell iDRAC / Fujitsu iRMC）</h2>
+        <div class="filter-bar" id="vendorFilterBar">
+          <button class="btn active" data-filter="all">全部</button>
+          <button class="btn" data-filter="Cisco">Cisco</button>
+          <button class="btn" data-filter="Dell">Dell</button>
+          <button class="btn" data-filter="Fujitsu">Fujitsu</button>
+          <button class="btn" data-filter="issues">僅異常</button>
+        </div>
+      </div>
+      <div class="grid-3" id="serversGrid"></div>
+    </div>
+
+    <!-- 區塊 3：即時硬體與儲存告警 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">即時硬體與儲存告警</h2>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>等級</th><th>分類</th><th>目標</th><th>標題與說明</th><th>操作</th></tr></thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let latestSnap = null;
+    let currentFilter = "all";
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+    function stBadge(st) {
+      const s = String(st || "").toLowerCase();
+      if (["ok", "normal", "healthy", "optimal"].includes(s)) return '<span class="badge badge-ok">健康正常</span>';
+      if (["warning", "degraded"].includes(s)) return '<span class="badge badge-warn">警告</span>';
+      if (["critical", "failed", "crashed", "needs_attention"].includes(s)) return '<span class="badge badge-err">嚴重異常</span>';
+      if (s === "error") return '<span class="badge badge-warn">未連線</span>';
+      return `<span class="badge badge-muted">${esc(st || "-")}</span>`;
+    }
+    function vendorTag(v) {
+      const vl = String(v || "").toLowerCase();
+      if (vl.includes("cisco")) return '<span class="badge badge-info">Cisco CIMC</span>';
+      if (vl.includes("dell")) return '<span class="badge badge-purple">Dell iDRAC</span>';
+      if (vl.includes("fujitsu")) return '<span class="badge badge-warn">Fujitsu iRMC</span>';
+      return `<span class="badge badge-muted">${esc(v || "BMC")}</span>`;
+    }
+    function barColor(pct) { return pct >= 90 ? "#ef4444" : (pct >= 80 ? "#eab308" : "#38bdf8"); }
+
+    function shortDiskLabel(name) {
+      const s = String(name || "");
+      const mParen = s.match(/\(([\d:]+)\)/);
+      if (mParen) return "Slot " + mParen[1];
+      const mBay = s.match(/(\d+:\d+:\d+)/);
+      if (mBay) return "Bay " + mBay[1].split(":").pop();
+      return s.slice(0, 14);
+    }
+
+    function normalizeAllServers(snap) {
+      const list = [];
+      // 1. Redfish (Dell / Fujitsu / HPE)
+      (snap.redfish_hosts || []).forEach(h => {
+        const vendor = h.vendor || h.vendor_hint || "Redfish";
+        const disks = (h.physical_disks || []).map(d => ({
+          label: shortDiskLabel(d.name),
+          ok: d.health === "ok",
+          spare: false,
+          status: d.health === "ok" ? "OK" : d.health,
+          tip: `${d.name} | ${d.capacity_gb}GB ${d.media_type} | ${d.model} | ${d.health}/${d.state}`
+        }));
+        const vds = (h.virtual_drives || []).map(v => ({
+          label: `${v.raid_type || "RAID"} ${v.capacity_gb}G`,
+          ok: v.health === "ok"
+        }));
+        const psus = (h.psus || []).map(p => `${p.name.replace(" Status","")}:${p.health}${p.output_w ? `(${p.output_w}W)` : ""}`).join(" / ");
+        const temps = (h.temps || []).slice(0, 3).map(t => `${t.name.replace(" Temp","").replace("Systemboard","MB")}:${t.celsius}°C`).join(" ｜ ");
+        list.push({
+          vendor, ip: h.ip, name: h.name, reachable: h.reachable, health: h.overall_health,
+          model: h.model, serial: h.serial, fw: h.bmc_firmware,
+          subSpec: `${h.cpu_count || "-"} CPU ｜ ${h.memory_gib || "-"} GiB`,
+          psuTxt: psus || "-", tempTxt: temps || "-",
+          vds, disks, issues: h.issues || (h.error ? [h.error] : [])
+        });
+      });
+
+      // 2. Cisco IMC (CIMC)
+      (snap.cimc_hosts || []).forEach(c => {
+        const disks = (c.physical_disks || []).map(d => {
+          const stTxt = `${d.status || ""} ${d.state || ""} ${d.health || ""}`.toLowerCase();
+          const bad = (d.predictive_failure_count || 0) > 0 || ["bad","fail","offline","fault","degraded","critical"].some(k => stTxt.includes(k));
+          const spare = stTxt.includes("spare");
+          return {
+            label: `S${d.slot}`,
+            ok: !bad,
+            spare,
+            status: bad ? "故障" : (spare ? "Spare" : "OK"),
+            tip: `Slot ${d.slot} | ${d.status} (${d.health}) | ${d.size || ""} ${d.vendor || ""} ${d.model || ""}`
+          };
+        });
+        const vds = (c.virtual_drives || []).map(v => ({
+          label: `VD${v.id} ${v.raid_level || ""} (${v.status || ""})`,
+          ok: String(v.status || "").toLowerCase().includes("optimal")
+        }));
+        const psus = (c.psus || []).filter(p => String(p.presence || "").toLowerCase() === "equipped")
+          .map(p => `PSU${p.id}:${p.operability === "operable" ? "ok" : p.operability}`).join(" / ");
+        const bats = (c.batteries || []).map(b => `${b.type}:${b.status}`).join(", ");
+        const issues = [];
+        if (!c.reachable && c.error) issues.push(c.error);
+        disks.filter(d => !d.ok).forEach(d => issues.push(`硬碟異常：${d.tip}`));
+        (c.faults || []).slice(0, 3).forEach(f => issues.push(`[${String(f.severity||"").toUpperCase()}] ${f.descr || f.dn}`));
+        list.push({
+          vendor: "Cisco", ip: c.ip, name: c.name, reachable: c.reachable, health: c.overall_health,
+          model: c.model, serial: c.serial, fw: c.firmware,
+          subSpec: bats ? `RAID BBU: ${bats}` : (disks.length ? `本機硬碟 ${disks.length} 顆` : "FC SAN / SD 開機"),
+          psuTxt: psus || "-", tempTxt: "-",
+          vds, disks, issues
+        });
+      });
+
+      // 排序：異常最前，再依廠牌 Dell -> Fujitsu -> Cisco -> IP
+      const vOrd = { Dell: 1, Fujitsu: 2, Cisco: 3 };
+      const hOrd = { critical: 0, error: 1, warning: 2, ok: 3 };
+      list.sort((a, b) => (hOrd[a.health] ?? 9) - (hOrd[b.health] ?? 9) || (vOrd[a.vendor] ?? 9) - (vOrd[b.vendor] ?? 9) || a.name.localeCompare(b.name));
+      return list;
+    }
+
+    function renderServers(allServers) {
+      const filtered = allServers.filter(s => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "issues") return !s.reachable || s.health !== "ok";
+        return String(s.vendor || "").toLowerCase().includes(currentFilter.toLowerCase());
+      });
+
+      document.getElementById("serversGrid").innerHTML = filtered.map(s => {
+        const isCrit = !s.reachable || s.health === "critical";
+        const vdHtml = s.vds.length
+          ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;">${s.vds.map(v => `<span class="${v.ok ? 'badge badge-muted' : 'badge badge-err'}">${esc(v.label)}</span>`).join("")}</div>`
+          : "";
+        const diskHtml = s.disks.length
+          ? `<div class="disk-grid">${s.disks.map(d => `<span class="disk-chip ${!d.ok ? 'disk-bad' : (d.spare ? 'disk-spare' : 'disk-ok')}" title="${esc(d.tip)}">${esc(d.label)} ${esc(d.status)}</span>`).join("")}</div>`
+          : `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">無本機硬碟（SD / SAN 開機）</div>`;
+        const issueHtml = s.issues.length
+          ? `<div style="margin-top:7px;">${s.issues.slice(0, 3).map(i => `<div class="pill-err" style="display:block;">${esc(i)}</div>`).join("")}</div>`
+          : "";
+
+        return `
+          <div class="host-card ${isCrit ? 'card-crit' : ''}">
+            <div>
+              <div class="host-head">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong style="font-size:14.5px;color:#f8fafc;">${esc(s.name)}</strong>
+                    ${vendorTag(s.vendor)}
+                  </div>
+                  <div class="mono" style="color:var(--accent);margin-top:2px;">${esc(s.ip)} <span style="color:var(--muted);">｜ ${esc(s.model || "-")} ｜ FW ${esc(s.fw || "-")}</span></div>
+                </div>
+                ${stBadge(s.health)}
+              </div>
+              <div class="meta-line">
+                ${esc(s.subSpec)} ｜ 電源：${esc(s.psuTxt)}
+                ${s.tempTxt !== "-" ? `<br>溫度：${esc(s.tempTxt)}` : ""}
+              </div>
+              ${vdHtml}
+              ${diskHtml}
+              ${issueHtml}
+            </div>
+          </div>
+        `;
+      }).join("") || '<div class="empty" style="grid-column:1/-1;">沒有符合篩選條件的伺服器</div>';
+    }
+
+    function renderStorage(snap) {
+      const blocks = [];
+      let stTotal = 0, stOk = 0;
+
+      // 1. Synology NAS
+      (snap.nas_hosts || []).forEach(n => {
+        stTotal++;
+        if (n.reachable && n.overall_health === "ok") stOk++;
+        if (!n.reachable) {
+          blocks.push(`<div class="host-card"><div class="host-head"><strong>${esc(n.name)} (${esc(n.ip)})</strong>${stBadge("error")}</div><div class="pill-err">${esc(n.error || "無法連線")}</div></div>`);
+          return;
+        }
+        const vols = (n.volumes || []).map(v => {
+          const isThick = !!v.ignore_capacity_alert;
+          const bCol = isThick ? "#64748b" : barColor(v.usage_pct);
+          return `
+          <div style="background:#0f172a;border:1px solid #263246;border-radius:7px;padding:8px 10px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;gap:6px;">
+              <strong>${esc(v.display_name)}</strong>
+              <span class="mono">${isThick ? '<span class="badge badge-muted" style="font-size:10px;padding:0 5px;">Thick LUN</span> ' : ''}${v.usage_pct}%</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${v.usage_pct}%;background:${bCol};"></div></div>
+            <div class="mono" style="font-size:11px;color:var(--muted);margin-top:3px;">${v.used_tb} / ${v.total_tb} TB (${esc(v.status)})</div>
+          </div>`;
+        }).join("");
+        const disks = (n.disks || []).map(d => {
+          const bad = !["normal","initialized","hotspare","standby"].includes(String(d.status).toLowerCase()) || !["normal","safe","unknown",""].includes(String(d.smart_status).toLowerCase()) || d.exceed_bad_sector;
+          return `<span class="disk-chip ${bad ? 'disk-bad' : 'disk-ok'}" title="${esc(`${d.name} | ${d.model} | ${d.status} | SMART:${d.smart_status}`)}">${esc(d.name.replace("Drive ","D"))} ${d.temp_c != null ? d.temp_c + "°C" : ""} ${bad ? "✗" : "✓"}</span>`;
+        }).join("");
+        blocks.push(`
+          <div class="host-card" style="margin-bottom:12px;">
+            <div class="host-head">
+              <div>
+                <strong style="font-size:15px;">${esc(n.name)}</strong> <span class="badge badge-info">Synology SNMP</span>
+                <span class="mono" style="color:var(--accent);margin-left:6px;">${esc(n.ip)}</span>
+                <div class="meta-line">${esc(n.model)} ｜ SN: ${esc(n.serial)} ｜ ${esc(n.dsm_version)} ｜ 溫度 ${n.sys_temp_c ?? "-"}°C ｜ 電源 ${esc(n.power_status || "-")} / 風扇 ${esc(n.fan_status || "-")} ｜ CPU ${n.cpu_pct ?? "-"}% / RAM ${n.ram_pct ?? "-"}%</div>
+              </div>
+              ${stBadge(n.overall_health)}
+            </div>
+            ${vols ? `<div class="grid-4" style="margin:8px 0;">${vols}</div>` : ""}
+            <div class="disk-grid">${disks}</div>
+          </div>
+        `);
+      });
+
+      // 2. Dell MD3820f (來自 upstream vSphere)
+      const md = snap.san_md3820f;
+      if (md && md.connected) {
+        stTotal++;
+        const mdOk = md.health_status === "optimal" && (md.disks_failed || 0) === 0;
+        if (mdOk) stOk++;
+        const ctrls = (md.controllers || []).map(c => `${c.slot}:${c.status}${c.ip ? `(${c.ip})` : ""}`).join(" ｜ ");
+        const disks = (md.disks || []).map(d => {
+          const ok = String(d.status || "").toLowerCase().includes("optimal") || String(d.status || "").toLowerCase().includes("standby");
+          const spare = String(d.role || "").toLowerCase().includes("spare");
+          return `<span class="disk-chip ${!ok ? 'disk-bad' : (spare ? 'disk-spare' : 'disk-ok')}" title="${esc(`Enc ${d.enclosure} Slot ${d.slot} | ${d.status} | ${d.capacity} | ${d.product_id}`)}">S${esc(d.slot)} ${ok ? (spare ? "Spare" : "OK") : d.status}</span>`;
+        }).join("");
+        blocks.push(`
+          <div class="host-card ${mdOk ? '' : 'card-crit'}">
+            <div class="host-head">
+              <div>
+                <strong style="font-size:15px;">${esc(md.array_name)}</strong> <span class="badge badge-purple">Dell FC SAN (16Gb)</span>
+                <span class="mono" style="color:var(--accent);margin-left:6px;">${esc(md.controller_ip)}</span>
+                <div class="meta-line">雙控：${esc(ctrls || "-")} ｜ 硬碟 ${md.disks_optimal}/${md.disks_total} 正常 (Hot Spare: ${md.disks_hot_spare}) ｜ VD: ${md.virtual_disks_optimal}/${md.virtual_disks_total} RAID 6 ｜ 來源: ${esc(md.source_host || "-")}</div>
+              </div>
+              ${stBadge(mdOk ? "optimal" : md.health_status)}
+            </div>
+            <div class="disk-grid">${disks}</div>
+          </div>
+        `);
+      }
+
+      document.getElementById("storageBadge").textContent = `${stOk}/${stTotal} 健康`;
+      document.getElementById("storageContainer").innerHTML = blocks.join("") || '<div class="empty">尚未設定集中式儲存陣列</div>';
+      return { stTotal, stOk };
+    }
+
+    async function loadData() {
+      const resp = await fetch("/api/overview", { credentials: "same-origin" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const snap = data.snapshot;
+      if (!snap) return;
+      latestSnap = snap;
+
+      document.getElementById("siteTitle").textContent = data.site_name || "機房實體硬體與儲存陣列監控中心";
+      document.getElementById("metaTime").textContent = "上次採集：" + (snap.collected_at || "-");
+
+      const { stTotal, stOk } = renderStorage(snap);
+      const allServers = normalizeAllServers(snap);
+      const srvOk = allServers.filter(s => s.reachable && s.health === "ok").length;
+      const srvBad = allServers.length - srvOk;
+      const totDisks = allServers.reduce((acc, s) => acc + s.disks.length, 0)
+        + (snap.nas_hosts || []).reduce((acc, n) => acc + (n.disks || []).length, 0)
+        + ((snap.san_md3820f && snap.san_md3820f.connected) ? (snap.san_md3820f.disks_total || 0) : 0);
+      const badDisks = allServers.reduce((acc, s) => acc + s.disks.filter(d => !d.ok).length, 0)
+        + ((snap.san_md3820f && snap.san_md3820f.connected) ? (snap.san_md3820f.disks_failed || 0) : 0);
+
+      // 更新篩選按鈕計數
+      const cnt = v => v === "all" ? allServers.length : (v === "issues" ? srvBad : allServers.filter(s => String(s.vendor).toLowerCase().includes(v.toLowerCase())).length);
+      document.querySelectorAll("#vendorFilterBar button").forEach(b => {
+        const f = b.dataset.filter;
+        const lbl = { all: "全部", Cisco: "Cisco", Dell: "Dell", Fujitsu: "Fujitsu", issues: "僅異常" }[f] || f;
+        b.textContent = `${lbl} (${cnt(f)})`;
+      });
+
+      document.getElementById("kpiRow").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-lbl">納管實體伺服器 (OOB)</div>
+          <div class="kpi-val" style="color:${srvBad > 0 ? '#f87171' : '#4ade80'};">${srvOk} / ${allServers.length} <span style="font-size:13px;color:var(--muted);">健康</span></div>
+          <div class="kpi-sub">Cisco ${cnt("Cisco")} ｜ Dell ${cnt("Dell")} ｜ Fujitsu ${cnt("Fujitsu")}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">集中式儲存陣列 (SAN / NAS)</div>
+          <div class="kpi-val" style="color:${stOk < stTotal ? '#f87171' : '#4ade80'};">${stOk} / ${stTotal} <span style="font-size:13px;color:var(--muted);">健康</span></div>
+          <div class="kpi-sub">Synology SA3400D + Dell MD3820f</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">全機房納管實體硬碟總數</div>
+          <div class="kpi-val" style="color:${badDisks > 0 ? '#f87171' : '#4ade80'};">${totDisks} <span style="font-size:13px;color:var(--muted);">顆 (異常 ${badDisks})</span></div>
+          <div class="kpi-sub">含伺服器本機 SAS/SSD、SA3400D 與 MD3820f</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">本頁活動中告警</div>
+          <div class="kpi-val">${(snap.alerts || []).filter(a => !a.muted).length} <span style="font-size:13px;color:var(--muted);">筆</span></div>
+          <div class="kpi-sub">自動同步至 SSO 總覽與 Telegram Bot</div>
+        </div>
+      `;
+
+      renderServers(allServers);
+
+      const alerts = snap.alerts || [];
+      document.getElementById("alertsBody").innerHTML = alerts.map(a => `
+        <tr style="${a.muted ? 'opacity:0.5;' : ''}">
+          <td>${stBadge(a.severity)}</td>
+          <td><span class="badge badge-muted">${esc(a.category)}</span></td>
+          <td class="mono">${esc(a.target)}</td>
+          <td><strong>${esc(a.title)}</strong><div style="font-size:12px;color:var(--muted);">${esc(a.message)}</div></td>
+          <td>${a.muted
+            ? `<button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="toggleMute(this.dataset.alertKey, false)">解除靜音</button>`
+            : `<button class="btn btn-sm" data-alert-key="${esc(a.alert_key)}" onclick="toggleMute(this.dataset.alertKey, true)">靜音</button>`
+          }</td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="empty">目前沒有任何硬體或儲存告警！</td></tr>';
+    }
+
+    async function toggleMute(key, mute) {
+      await fetch(mute ? "/api/alerts/mute" : "/api/alerts/unmute", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alert_key: key })
+      });
+      await loadData();
+    }
+
+    document.querySelectorAll("#vendorFilterBar button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll("#vendorFilterBar button").forEach(b => b.classList.toggle("active", b === btn));
+        if (latestSnap) renderServers(normalizeAllServers(latestSnap));
+      });
+    });
+
+    document.getElementById("pollNowBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("pollNowBtn");
+      btn.disabled = true; btn.textContent = "採集中...";
+      try { await fetch("/api/poll-now", { method: "POST", credentials: "same-origin" }); await loadData(); }
+      finally { btn.disabled = false; btn.textContent = "立即採集"; }
+    });
+
+    loadData();
+    setInterval(loadData, 30000);
+  </script>
+</body>
+</html>

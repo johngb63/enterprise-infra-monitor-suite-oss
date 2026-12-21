@@ -1,0 +1,138 @@
+# VMware vSphere 6.5+ / vCenter 全方位即時監控系統設定檔範本
+# 複製為 config.yaml 後依現場環境修改（建議搭配環境變數管理機敏資訊，避免明文存檔）
+
+app:
+  # true = 離線模擬模式（無須連線真實 vCenter，內建 corp.local 雙叢集 8 主機擬真情境）
+  demo_mode: false
+  host: "0.0.0.0"
+  port: 8083
+  database_path: "./data/vsphere_monitor.db"
+  # 歷史快照、告警紀錄保留天數（建議 14～30 天）
+  retention_days: 30
+  timezone: "Asia/Taipei"
+  # 遠端網頁存取驗證（建議部署在公司內網主機後開啟，可用 WEB_AUTH_PASSWORD 覆寫）
+  web_auth:
+    enabled: false
+    username: "admin"
+    password: "CHANGE_ME"
+    # true = /metrics 也要求 Basic Auth（若僅靠防火牆放行 Prometheus IP 可保持 false）
+    protect_metrics: false
+
+# ── 跨系統監控戰情室統一導覽列（點選頂部按鈕一鍵互切） ──
+portal_links:
+  - id: "asa"
+    label: "Cisco ASA VPN"
+    url: "http://127.0.0.1:8080"
+    icon: "shield"
+  - id: "fortiwan"
+    label: "FortiWAN 流量/資安"
+    url: "http://127.0.0.1:8081"
+    icon: "globe"
+  - id: "proxmox"
+    label: "Proxmox VE Cluster"
+    url: "http://127.0.0.1:8082"
+    icon: "server"
+  - id: "vsphere"
+    label: "VMware vSphere 6.5"
+    url: "http://127.0.0.1:8083"
+    icon: "layers"
+
+# ── 1. VMware vCenter / ESXi SOAP API（全程唯讀 Read-only 帳號，零侵入免裝 Agent） ──
+vsphere:
+  site_name: "corp.local vSphere 6.5"
+  # vCenter IP 或 FQDN（本環境為 192.168.10.21）
+  host: "192.168.10.21"
+  port: 443
+  # 強烈建議使用 vCenter 唯讀帳號（Role: Read-only + Propagate to children）
+  # 可透過環境變數 VSPHERE_USERNAME / VSPHERE_PASSWORD 覆寫，避免明文寫入檔案
+  username: "monitor@vsphere.local"
+  password: "CHANGE_ME"
+  # 自簽憑證環境設 false；若已信任內部 CA 可設 true 並填 ca_bundle_path
+  verify_ssl: false
+  ca_bundle_path: ""
+  # vSphere 6.5 相容模式：允許 OpenSSL 3 連線 vSphere 6.5 舊版 TLS Cipher (SECLEVEL=1)
+  allow_legacy_tls: true
+  timeout_seconds: 20
+  poll_interval_seconds: 60
+  # 是否檢查 vCenter 與各台 ESXi 的 443 TLS 憑證到期日（直連 TCP/TLS 唯讀握手）
+  collect_certificates: true
+  # 是否深度採集每台 ESXi 的儲存多路徑（Multipath LUN）與硬體健康感測器
+  collect_multipath: true
+  collect_hardware_sensors: true
+  # 是否採集近期 vCenter 任務與告警事件
+  collect_recent_tasks: true
+  # 節點備註（可選，例如硬體型號或機櫃位置）
+  host_notes:
+    "192.168.10.39": "主力叢集 corp.local #1"
+    "192.168.10.40": "主力叢集 corp.local #2"
+    "192.168.10.41": "主力叢集 corp.local #3"
+    "192.168.10.42": "主力叢集 corp.local #4"
+  # 標記關鍵業務 VM（依名稱關鍵字，不區分大小寫；告警時會特別凸顯）
+  critical_vm_keywords:
+    - "DataBase"
+    - "AP"
+    - "CentSrv"
+    - "vCenter"
+    - "VPN"
+    - "WEB"
+    - "BI&WEB"
+    - "ETL"
+    - "SQL"
+    - "ERP"
+    - "DC"
+  # 排除於「快照告警 / Tools 檢查」外的 VM 關鍵字（例如特殊 appliance）
+  ignore_tools_vm_keywords:
+    - "vCloudUsage"
+    - "Proxmox-"
+
+# ── 2. 告警門檻設定 ──
+alerts:
+  # ESXi 主機效能門檻
+  host_cpu_warn_pct: 80
+  host_cpu_crit_pct: 92
+  host_ram_warn_pct: 85
+  host_ram_crit_pct: 94
+  # Datastore 容量與超配門檻
+  datastore_warn_pct: 80
+  datastore_crit_pct: 90
+  # Thin Provisioning 超配倍數警告（例如 > 2.0 倍表示已承諾空間超過實體容量兩倍）
+  datastore_overcommit_warn_ratio: 2.0
+  # 預期每顆共享 LUN 至少應有幾條 Active/Standby 正常路徑（低於此值或出現 dead 路徑即告警）
+  expected_multipath_paths: 2
+  # 遺忘快照稽核門檻（天數與單機快照總容量 GB）
+  snapshot_max_age_days: 7
+  snapshot_crit_age_days: 30
+  # TLS 憑證到期提前預警天數（vCenter / ESXi 6.5 憑證過期會導致服務中斷，務必提前 30 天預警）
+  cert_expire_warn_days: 30
+  cert_expire_crit_days: 14
+  # VM 資源與記憶體壓力門檻
+  vm_cpu_warn_pct: 85
+  vm_ram_warn_pct: 90
+  vm_balloon_warn_mb: 512
+  vm_swap_warn_mb: 64
+  # VM CPU Ready %（搶核等待延遲）門檻
+  vm_cpu_ready_warn_pct: 5.0
+  vm_cpu_ready_crit_pct: 10.0
+  # Guest OS 內部磁碟分割區（C:\、D:\、/）空間門檻（透過 VMware Tools 讀取）
+  guest_disk_warn_pct: 85
+  guest_disk_crit_pct: 92
+  # Datastore 讀寫延遲 (ms) 門檻
+  datastore_latency_warn_ms: 20
+  datastore_latency_crit_ms: 40
+
+# ── 3. Microsoft Teams Webhook 告警推播（支援 Power Automate Workflows Adaptive Card 與舊版 MessageCard） ──
+teams:
+  enabled: false
+  # 建議以環境變數 TEAMS_WEBHOOK_URL 覆寫，避免機敏 URL 寫死於設定檔
+  webhook_url: ""
+  # "adaptive_card"（推薦：新版 Microsoft Teams Workflows / Power Automate Webhook）
+  # "message_card" （舊版 Office 365 Connector Incoming Webhook）
+  format: "adaptive_card"
+  # 最低推播等級："warning" 或 "critical"
+  min_severity: "warning"
+  # 同一則告警重複推播冷卻時間（分鐘），避免告警風暴
+  cooldown_minutes: 30
+  # 告警解除恢復正常時是否自動發送「已恢復」綠色通知
+  notify_on_resolve: true
+  # 儀表板連結（會顯示在 Teams 卡片底部的「開啟戰情室」按鈕）
+  dashboard_url: "http://127.0.0.1:8083"

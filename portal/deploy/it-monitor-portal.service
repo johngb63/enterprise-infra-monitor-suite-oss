@@ -1,0 +1,25 @@
+[Unit]
+Description=Enterprise Infra Monitor SSO Portal & NOC Overview
+After=network-online.target asa-vpn-monitor.service fortiwan-monitor.service proxmox-monitor.service vsphere-monitor.service hardware-nas-monitor.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 建議使用非 root 帳號執行（部署前建立 monitor 帳號）
+# User=monitor
+# Group=monitor
+WorkingDirectory=/opt/it-monitor-portal
+ExecStart=/opt/it-monitor-portal/.venv/bin/python -m app.main --config /opt/it-monitor-portal/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Taipei
+# 建議以 chmod 640 /etc/it-monitor-portal.env 注入 PORTAL_AUTH_PASSWORD 與各子系統 WEB_AUTH_PASSWORD
+EnvironmentFile=-/etc/it-monitor-portal.env
+# systemd 安全加固選項
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

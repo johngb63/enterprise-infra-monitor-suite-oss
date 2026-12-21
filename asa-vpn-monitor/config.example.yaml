@@ -1,0 +1,72 @@
+# Cisco ASA 5525-X 全方位 VPN 監控系統設定檔範本
+# 複製為 config.yaml 後依現場環境修改（建議搭配環境變數管理密碼）
+
+app:
+  # true = 離線模擬模式（無須連線真實 ASA，內建擬真資料與模擬 Syslog 事件）
+  demo_mode: false
+  host: "0.0.0.0"
+  port: 8080
+  database_path: "./data/asa_vpn_monitor.db"
+  # 歷史快照與 Syslog 事件保留天數
+  retention_days: 30
+  # 時區顯示標籤
+  timezone: "Asia/Taipei"
+  # 遠端網頁存取驗證（建議部署在公司內網主機後開啟，可用 WEB_AUTH_PASSWORD 環境變數覆寫）
+  web_auth:
+    enabled: false
+    username: "admin"
+    password: "CHANGE_ME"
+
+asa:
+  name: "ASA5525-HQ"
+  host: "192.168.1.1"
+  # ── 1. CLI 唯讀輪詢（支援 ssh 或 telnet，欄位最完整，強烈建議啟用） ──
+  ssh:
+    enabled: true
+    protocol: "ssh"        # 若 ASA 僅開 Telnet 可改為 "telnet" 並將 port 改為 23
+    port: 22
+    username: "vpn_monitor"
+    # 可改用環境變數 ASA_SSH_PASSWORD 覆寫，避免明文存檔
+    password: "CHANGE_ME"
+    # 若帳號非直接進入 privilege 15 才需要 enable secret（可用 ASA_ENABLE_SECRET 覆寫）
+    enable_secret: ""
+    poll_interval_seconds: 30
+    timeout_seconds: 20
+    # 欲執行的唯讀診斷指令（可依現場實際使用的 VPN 類型增減）
+    collect_anyconnect: true
+    collect_l2l: true
+    collect_ra_ikev1: true
+    collect_ra_ikev2: true
+    collect_webvpn: true
+    collect_ipsec_sa: true
+
+  # ── 2. Syslog 即時監聽（捕捉登入失敗、暴力破解來源 IP 與上下線紀錄） ──
+  syslog:
+    enabled: true
+    bind_host: "0.0.0.0"
+    # Windows/Linux 若無 root 權限可改用 1514，並在 ASA 指定 logging host <int> <ip> 17/1514
+    udp_port: 1514
+    # 若限制只接收 ASA IP 的封包可填入 IP；留空則不限制
+    allowed_source_ips: []
+
+  # ── 3. SNMP 輪詢（低負擔補齊監控，可選啟用） ──
+  snmp:
+    enabled: false
+    version: "2c"          # 支援 "2c" 或 "3"
+    port: 161
+    poll_interval_seconds: 60
+    # SNMPv2c 設定（可用 ASA_SNMP_COMMUNITY 覆寫）
+    community: "public"
+    # SNMPv3 設定（version 為 "3" 時使用）
+    v3_user: ""
+    v3_auth_protocol: "SHA"   # MD5 / SHA / SHA256
+    v3_auth_key: ""
+    v3_priv_protocol: "AES"   # DES / AES / AES256
+    v3_priv_key: ""
+
+alerts:
+  # 單一來源 IP 在指定時間視窗內登入失敗超過此次數，標記為疑似暴力破解
+  failed_login_window_minutes: 15
+  failed_login_threshold: 5
+  # AnyConnect 連線數超過此比例（%）時發出容量警示
+  license_warn_percent: 80

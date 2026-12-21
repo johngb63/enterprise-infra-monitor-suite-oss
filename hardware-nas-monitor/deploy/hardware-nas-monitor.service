@@ -1,0 +1,25 @@
+[Unit]
+Description=Hardware OOB (Redfish) & Synology NAS Monitor Web Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 建議使用非 root 帳號執行（部署前建立 monitor 帳號）
+# User=monitor
+# Group=monitor
+WorkingDirectory=/opt/hardware-nas-monitor
+ExecStart=/opt/hardware-nas-monitor/.venv/bin/python -m app.main --config /opt/hardware-nas-monitor/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Taipei
+# 建議以 chmod 640 /etc/hardware-nas-monitor.env 注入 IDRAC/IRMC/SYNO 與 WEB_AUTH_PASSWORD
+EnvironmentFile=-/etc/hardware-nas-monitor.env
+# systemd 安全加固選項
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+[Unit]
+Description=VMware vSphere 6.5+ Monitor Web Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 建議使用非 root 帳號執行（部署前建立 monitor 帳號並 chown /opt/vsphere-monitor/data）
+# User=monitor
+# Group=monitor
+WorkingDirectory=/opt/vsphere-monitor
+ExecStart=/opt/vsphere-monitor/.venv/bin/python -m app.main --config /opt/vsphere-monitor/config.yaml
+Restart=always
+RestartSec=5
+Environment=TZ=Asia/Taipei
+# 建議以 chmod 600 /etc/vsphere-monitor.env 注入 VSPHERE_PASSWORD / TEAMS_WEBHOOK_URL / WEB_AUTH_PASSWORD
+EnvironmentFile=-/etc/vsphere-monitor.env
+# systemd 安全加固選項
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/vsphere-monitor/data
+
+[Install]
+WantedBy=multi-user.target

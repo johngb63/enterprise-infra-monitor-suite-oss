@@ -1,0 +1,25 @@
+[Unit]
+Description=Unified Telegram Alert & Bot Daemon for Enterprise Infra Monitor Suite
+After=network-online.target asa-vpn-monitor.service fortiwan-monitor.service proxmox-monitor.service vsphere-monitor.service hardware-nas-monitor.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 建議使用非 root 帳號執行（部署前建立 monitor 帳號並 chown /opt/it-telegram-notifier/data）
+# User=monitor
+# Group=monitor
+WorkingDirectory=/opt/it-telegram-notifier
+ExecStart=/opt/it-telegram-notifier/.venv/bin/python -m app.notifier --config /opt/it-telegram-notifier/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Taipei
+# 建議以 chmod 640 /etc/it-telegram-notifier.env 注入 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 與各子系統密碼
+EnvironmentFile=-/etc/it-telegram-notifier.env
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/it-telegram-notifier/data
+
+[Install]
+WantedBy=multi-user.target

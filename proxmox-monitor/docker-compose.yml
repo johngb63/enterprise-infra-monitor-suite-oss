@@ -1,0 +1,20 @@
+services:
+  proxmox-monitor:
+    build: .
+    container_name: proxmox-monitor
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+      # 若啟用 SSH Key 驗證，可取消註解並掛載唯讀金鑰
+      # - ./keys/id_ed25519:/app/keys/id_ed25519:ro
+    environment:
+      - TZ=Asia/Taipei
+      # 建議透過 .env 或系統環境變數傳入機敏資訊，避免寫在 config.yaml
+      # - PVE_TOKEN_SECRET=xxxx
+      # - PBS_TOKEN_SECRET=xxxx
+      # - PVE_SSH_PASSWORD=xxxx
+      # - TEAMS_WEBHOOK_URL=https://...
+      # - WEB_AUTH_PASSWORD=xxxx

@@ -1,0 +1,17 @@
+services:
+  fortiwan-monitor:
+    build: .
+    container_name: fortiwan-monitor
+    restart: unless-stopped
+    ports:
+      - "8081:8081/tcp"
+      # 若本機 514/UDP 已被 rsyslog 佔用，可改為 "1514:514/udp" 並於防火牆轉發
+      - "514:514/udp"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Taipei
+      # 建議透過環境變數注入機敏資訊，避免明文寫進 config.yaml
+      # - FORTIWAN_SNMP_COMMUNITY=your_community
+      # - WEB_AUTH_PASSWORD=your_web_password

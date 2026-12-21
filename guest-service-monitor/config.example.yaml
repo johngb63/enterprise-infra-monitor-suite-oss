@@ -1,0 +1,78 @@
+# Guest VM 與關鍵業務服務智慧存活監控設定範本 (config.example.yaml)
+# 所有機敏密碼與 API Token 皆建議透過環境變數 (/etc/guest-service-monitor.env) 注入
+
+app:
+  site_name: "Enterprise Guest VM 與關鍵業務服務存活戰情室"
+  host: "127.0.0.1"
+  port: 8085
+  demo_mode: false
+  poll_interval_seconds: 60
+  database_path: "./data/guest_service_monitor.db"
+
+web_auth:
+  enabled: true
+  username: "admin"
+  password: "" # 由環境變數 GUEST_WEB_PASSWORD 或 WEB_AUTH_PASSWORD 注入
+
+# 直接從同機現有監控服務同步 VM 清單、電源、Tools/QGA 與資源指標（零額外 Hypervisor 負載）
+upstreams:
+  proxmox:
+    url: "http://127.0.0.1:8082"
+    auth_enabled: true
+    username: "admin"
+    password_env: "PROXMOX_WEB_PASSWORD"
+  vsphere:
+    url: "http://127.0.0.1:8083"
+    auth_enabled: true
+    username: "admin"
+    password_env: "VSPHERE_WEB_PASSWORD"
+
+# 免裝 Agent 黑科技：針對未安裝 QEMU Guest Agent 的 Proxmox VM，唯讀查詢網卡 MAC 並自動對照二層 ARP 表找出 IP
+arp_discovery:
+  enabled: true
+  refresh_interval_seconds: 600
+  subnets:
+    - "192.168.10"
+    - "192.168.90"
+  pve_nodes:
+    - name: "pve-cluster"
+      endpoint: "https://192.168.10.37:8006"
+      token_id: "monitor@pve!readonly"
+      token_secret_env: "PVE_TOKEN_SECRET"
+      verify_ssl: false
+
+thresholds:
+  confirm_failures: 2             # 連續失敗 2 次才觸發 CRITICAL 紅燈（防瞬間抖動）
+  auto_enroll_running_minutes: 20 # 新開 VM 穩定運行 20 分鐘自動納入預期運行基準
+  reboot_alert_uptime_seconds: 600
+  http_slow_warn_ms: 4000
+  tls_cert_warn_days: 30
+  tls_cert_crit_days: 7
+
+# 針對特定關鍵 VM 設定業務服務 TCP Port 握手檢查或覆寫規則（可用 VM 名稱或 guest_key）
+guest_overrides:
+  "Core-SQL-DB":
+    tcp_ports:
+      - { port: 1433, label: "MSSQL" }
+  "Core-App-Web":
+    tcp_ports:
+      - { port: 80, label: "HTTP" }
+      - { port: 443, label: "HTTPS" }
+  "Backup-Server":
+    ping_enabled: false # 例如 Windows 防火牆封鎖 ICMP 時，停用 Ping 僅測服務 Port
+    tcp_ports:
+      - { port: 443, label: "Console" }
+      - { port: 3389, label: "RDP" }
+
+# 對外官網、內部系統 Web 健康與 HTTPS 憑證到期監控
+http_endpoints:
+  - id: "corp_site"
+    name: "企業官方網站"
+    url: "https://www.example.com"
+    expected_statuses: [200]
+    check_tls_expiry: true
+  - id: "vcenter_ui"
+    name: "VMware vCenter Web"
+    url: "https://192.168.10.21"
+    expected_statuses: [200, 301, 302]
+    check_tls_expiry: true

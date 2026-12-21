@@ -1,0 +1,20 @@
+[Unit]
+Description=Enterprise Guest VM & Business Service Liveness Monitor
+After=network-online.target proxmox-monitor.service vsphere-monitor.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/guest-service-monitor
+ExecStart=/opt/guest-service-monitor/.venv/bin/python -m app.main --config /opt/guest-service-monitor/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Taipei
+EnvironmentFile=-/etc/guest-service-monitor.env
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
