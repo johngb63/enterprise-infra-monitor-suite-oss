@@ -16,8 +16,13 @@ services:
     container_name: suite-asa-vpn-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8080"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - ASA_HOST
+      - ASA_SSH_USER
+      - ASA_SSH_PASSWORD
+      - ASA_ENABLE_SECRET
+      - ASA_SNMP_COMMUNITY
     volumes:
       - ./asa-vpn-monitor/config.yaml:/app/config.yaml:ro
       - ./asa-vpn-monitor/data:/app/data
@@ -32,8 +37,15 @@ services:
     container_name: suite-fortiwan-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8081"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - FORTIWAN_WEB_PASSWORD
+      - FORTIWAN_HOST
+      - FORTIWAN_SNMP_COMMUNITY
+      - FORTIWAN_SNMP_V3_AUTH_KEY
+      - FORTIWAN_SNMP_V3_PRIV_KEY
+      - FORTIWAN_SSH_PASSWORD
+      - GUEST_MONITOR_URL
     volumes:
       - ./fortiwan-monitor/config.yaml:/app/config.yaml:ro
       - ./fortiwan-monitor/data:/app/data
@@ -48,8 +60,16 @@ services:
     container_name: suite-proxmox-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8082"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - PROXMOX_WEB_PASSWORD
+      - PVE_TOKEN_ID
+      - PVE_TOKEN_SECRET
+      - PBS_TOKEN_ID
+      - PBS_TOKEN_SECRET
+      - PVE_SSH_KEY_PATH
+      - PVE_SSH_PASSWORD
+      - TEAMS_WEBHOOK_URL
     volumes:
       - ./proxmox-monitor/config.yaml:/app/config.yaml:ro
       - ./proxmox-monitor/data:/app/data
@@ -61,8 +81,16 @@ services:
     container_name: suite-vsphere-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8083"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - VSPHERE_WEB_PASSWORD
+      - VSPHERE_HOST
+      - VSPHERE_USERNAME
+      - VSPHERE_PASSWORD
+      - CIMC_USERNAME
+      - CIMC_PASSWORD
+      - MD3820F_INGEST_TOKEN
+      - TEAMS_WEBHOOK_URL
     volumes:
       - ./vsphere-monitor/config.yaml:/app/config.yaml:ro
       - ./vsphere-monitor/data:/app/data
@@ -74,8 +102,16 @@ services:
     container_name: suite-hardware-nas-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8084"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - HARDWARE_WEB_PASSWORD
+      - IDRAC_USERNAME
+      - IDRAC_PASSWORD
+      - IRMC_USERNAME
+      - IRMC_PASSWORD
+      - SYNO_SNMP_COMMUNITY
+      - SYNO_USERNAME
+      - SYNO_PASSWORD
     volumes:
       - ./hardware-nas-monitor/config.yaml:/app/config.yaml:ro
       - ./hardware-nas-monitor/data:/app/data
@@ -87,8 +123,14 @@ services:
     container_name: suite-guest-service-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8085"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - GUEST_WEB_PASSWORD
+      - WEB_AUTH_USERNAME
+      - PROXMOX_WEB_PASSWORD
+      - VSPHERE_WEB_PASSWORD
+      - PVE_TOKEN_ID
+      - PVE_TOKEN_SECRET
     volumes:
       - ./guest-service-monitor/config.yaml:/app/config.yaml:ro
       - ./guest-service-monitor/data:/app/data
@@ -100,8 +142,13 @@ services:
     container_name: suite-network-monitor
     restart: unless-stopped
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8086"]
-    env_file:
-      - .env
+    environment:
+      - WEB_AUTH_PASSWORD
+      - NETWORK_WEB_PASSWORD
+      - NETWORK_SNMP_COMMUNITY
+      - NETWORK_SNMP_V3_USER
+      - NETWORK_SNMP_V3_AUTH_KEY
+      - NETWORK_SNMP_V3_PRIV_KEY
     volumes:
       - ./network-monitor/config.yaml:/app/config.yaml:ro
       - ./network-monitor/data:/app/data
@@ -121,10 +168,18 @@ services:
       - guest-service-monitor
       - network-monitor
     command: ["python", "-m", "app.main", "--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "8088"]
-    env_file:
-      - .env
+    environment:
+      - PORTAL_AUTH_USERNAME
+      - PORTAL_AUTH_PASSWORD
+      - WEB_AUTH_PASSWORD
+      - FORTIWAN_WEB_PASSWORD
+      - PROXMOX_WEB_PASSWORD
+      - VSPHERE_WEB_PASSWORD
+      - HARDWARE_WEB_PASSWORD
+      - GUEST_WEB_PASSWORD
+      - NETWORK_WEB_PASSWORD
     ports:
-      - "${PORTAL_BIND_ADDR:-0.0.0.0}:8088:8088"
+      - "${PORTAL_BIND_ADDR:-127.0.0.1}:8088:8088"
     volumes:
       - ./portal/config.yaml:/app/config.yaml:ro
     networks:
@@ -143,8 +198,18 @@ services:
       - hardware-nas-monitor
       - guest-service-monitor
       - network-monitor
-    env_file:
-      - .env
+    environment:
+      - TELEGRAM_BOT_TOKEN
+      - TELEGRAM_CHAT_ID
+      - TELEGRAM_MIN_SEVERITY
+      - WEB_AUTH_PASSWORD
+      - ASA_WEB_PASSWORD
+      - FORTIWAN_WEB_PASSWORD
+      - PROXMOX_WEB_PASSWORD
+      - VSPHERE_WEB_PASSWORD
+      - HARDWARE_WEB_PASSWORD
+      - GUEST_WEB_PASSWORD
+      - NETWORK_WEB_PASSWORD
     volumes:
       - ./telegram-notifier/config.yaml:/app/config.yaml:ro
       - ./telegram-notifier/data:/app/data

@@ -44,3 +44,44 @@ jobs:
           else
             echo "No tests directory in ${{ matrix.module }}"
           fi
+
+  demo-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose.demo.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the documented demo
+        run: docker compose up -d --build
+      - name: Sign in and check all seven monitoring services
+        run: |
+          portal=http://127.0.0.1:8088
+          cookies="$RUNNER_TEMP/demo-cookies"
+          curl --fail --silent --show-error --retry 20 --retry-all-errors \
+            --retry-delay 2 --max-time 5 "$portal/api/portal/health"
+          curl --fail --silent --show-error --cookie-jar "$cookies" \
+            --header 'Accept: application/json' \
+            --data 'username=admin&password=demo1234' "$portal/login" \
+            | jq -e '.ok == true'
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 45 \
+              --cookie "$cookies" "$portal/api/portal/summary?force=true" \
+              > "$RUNNER_TEMP/demo-summary.json" &&
+              jq -e '
+                (.systems | map(.id) | sort) ==
+                  ["asa", "fortiwan", "guests", "hardware", "network", "proxmox", "vsphere"]
+                and (.systems | all(.online == true and (.collected_at | length > 0)))
+              ' "$RUNNER_TEMP/demo-summary.json"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/demo-summary.json"
+          exit 1
+      - name: Show demo logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=100
+      - name: Remove demo containers
+        if: always()
+        run: docker compose down --volumes

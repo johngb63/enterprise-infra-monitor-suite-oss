@@ -39,7 +39,8 @@ arp_discovery:
       endpoint: "https://192.168.10.37:8006"
       token_id: "monitor@pve!readonly"
       token_secret_env: "PVE_TOKEN_SECRET"
-      verify_ssl: false
+      verify_ssl: true
+      # ca_bundle_path: "/etc/monitor/ca.pem"
 
 thresholds:
   confirm_failures: 2             # 連續失敗 2 次才觸發 CRITICAL 紅燈（防瞬間抖動）
@@ -76,3 +77,5 @@ http_endpoints:
     url: "https://192.168.10.21"
     expected_statuses: [200, 301, 302]
     check_tls_expiry: true
+    verify_ssl: true
+    # ca_bundle_path: "/etc/monitor/ca.pem"

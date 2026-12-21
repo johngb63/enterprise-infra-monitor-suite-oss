@@ -127,6 +127,7 @@ class MonitorCheckResult:
     warn_count: int = 0
     alerts: list[NormalizedAlert] = field(default_factory=list)
     error: str = ""
+    snapshot_ready: bool = True
 
 
 def load_config(path: str | Path | None = None) -> NotifierConfig:
@@ -499,6 +500,7 @@ def parse_monitor_overview(target: MonitorTarget, data: dict[str, Any]) -> Monit
         label=target.label,
         public_url=target.public_url,
         online=True,
+        snapshot_ready=bool(snap) and c_status not in {"degraded", "error", "initializing"},
         summary_line=summary_line,
         crit_count=crit_cnt,
         warn_count=warn_cnt,
@@ -630,8 +632,9 @@ class TelegramNotifierDaemon:
         try:
             resp = await client.get(f"{target.url}/api/overview", auth=auth, timeout=25)
             resp.raise_for_status()
+            result = parse_monitor_overview(target, resp.json())
             self._fail_streaks[target.id] = 0
-            return parse_monitor_overview(target, resp.json())
+            return result
         except Exception as exc:
             streak = self._fail_streaks.get(target.id, 0) + 1
             self._fail_streaks[target.id] = streak
@@ -677,11 +680,10 @@ class TelegramNotifierDaemon:
         cooldown_sec = max(5, self.config.cooldown_minutes) * 60
         prev_states = self.store.get_all_states()
 
-        eligible: dict[str, NormalizedAlert] = {}
-        for r in results:
-            for a in r.alerts:
-                if SEV_RANK.get(a.severity, 0) >= min_rank:
-                    eligible[a.alert_key] = a
+        online_sources = {result.system_id for result in results if result.online}
+        ready_sources = {result.system_id for result in results if result.online and result.snapshot_ready}
+        active = {alert.alert_key: alert for result in results for alert in result.alerts}
+        eligible = {key: alert for key, alert in active.items() if SEV_RANK.get(alert.severity, 0) >= min_rank}
 
         sent_cnt = 0
         resolved_cnt = 0
@@ -715,8 +717,9 @@ class TelegramNotifierDaemon:
             if not should_send:
                 continue
 
-            if await self.broadcast(format_alert_message(alert, event_type)) > 0:
-                sent_cnt += 1
+            if await self.broadcast(format_alert_message(alert, event_type)) == 0:
+                continue
+            sent_cnt += 1
             self.store.upsert_state(
                 alert_key=key,
                 state="firing",
@@ -729,11 +732,14 @@ class TelegramNotifierDaemon:
             )
 
         for key, prev in prev_states.items():
-            if prev["state"] == "firing" and key not in eligible:
+            # The source prefix also identifies alerts in existing SQLite databases.
+            source_id, _, alert_type = key.partition(":")
+            recovered_sources = online_sources if alert_type == "service_down" else ready_sources
+            if prev["state"] == "firing" and key not in active and source_id in recovered_sources:
                 if self.config.notify_on_resolve:
                     res_alert = NormalizedAlert(
                         alert_key=key,
-                        system_id="",
+                        system_id=source_id,
                         system_label=str(prev.get("system_label") or "監控系統"),
                         severity="info",
                         target=str(prev.get("target") or "-"),
@@ -741,8 +747,9 @@ class TelegramNotifierDaemon:
                         message="",
                         dashboard_url=str(prev.get("dashboard_url") or ""),
                     )
-                    if await self.broadcast(format_alert_message(res_alert, "resolved")) > 0:
-                        resolved_cnt += 1
+                    if await self.broadcast(format_alert_message(res_alert, "resolved")) == 0:
+                        continue
+                    resolved_cnt += 1
                 self.store.upsert_state(
                     alert_key=key,
                     state="resolved",

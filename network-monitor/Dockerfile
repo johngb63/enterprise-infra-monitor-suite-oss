@@ -8,6 +8,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY config.example.yaml ./config.example.yaml
 RUN mkdir -p /app/data && chown -R monitor:monitor /app
 
 USER monitor

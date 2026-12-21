@@ -113,7 +113,11 @@ Open **`http://127.0.0.1:8088`** in your browser.
    docker compose --profile telegram up -d --build
    ```
 
-4. **Place behind TLS reverse proxy**: Set `PORTAL_BIND_ADDR=127.0.0.1` in `.env` and refer to `deploy/nginx-https.conf.example`.
+4. **Place behind a TLS reverse proxy**. The Portal publishes to `127.0.0.1` by default. See `deploy/nginx-https.conf.example` for an Nginx example.
+
+Compose passes only the environment variables listed for each service in `docker-compose.yml`. If an existing module config references a custom environment variable, add it to that service's `environment` in a local Compose override. For Proxmox, use `PVE_TOKEN_SECRET` in `.env`.
+
+Guest Service Monitor verifies HTTPS probe and Proxmox discovery certificates by default. For an internal CA, set `ca_bundle_path` on the relevant endpoint or Proxmox discovery node and mount the PEM file read-only at that path using a Compose override. Use a URL or SNI hostname that matches the certificate. For intentional legacy exceptions, set `verify_ssl: false` on the affected entry.
 
 ### Option B: Native Linux + systemd
 

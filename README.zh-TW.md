@@ -108,7 +108,11 @@ docker compose -f docker-compose.demo.yml up -d --build
    docker compose --profile telegram up -d --build
    ```
 
-4. **建議套用 HTTPS 反向代理**：正式環境請於 `.env` 設定 `PORTAL_BIND_ADDR=127.0.0.1`，並參考 `deploy/nginx-https.conf.example` 透過 Nginx 提供 TLS 加密存取。
+4. **透過 HTTPS 反向代理提供存取**。Portal 預設只監聽主機的 `127.0.0.1`。Nginx 設定可參考 `deploy/nginx-https.conf.example`。
+
+Compose 只會將 `docker-compose.yml` 中為各服務列出的環境變數傳入該容器。如果原有模組設定引用自訂環境變數，請在本機 Compose override 將它加到對應服務的 `environment`。Proxmox 的 Token Secret 請在 `.env` 使用 `PVE_TOKEN_SECRET`。
+
+Guest Service Monitor 預設驗證 HTTPS 探測及 Proxmox 探索的憑證。若使用內部 CA，在對應的探測或探索項目指定 `ca_bundle_path`，再透過 Compose override 將 PEM 憑證以唯讀方式掛載到該路徑，並使用與憑證相符的 URL 主機名或 SNI。舊設備若確實需要例外，可在該項目設定 `verify_ssl: false`。
 
 ### 方式 C：Linux + systemd 原生部署
 

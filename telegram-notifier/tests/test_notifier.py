@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 from app.notifier import (
@@ -113,10 +114,51 @@ def test_state_machine_firing_cooldown_and_resolved(tmp_path: Path) -> None:
     # 2. 冷卻期內重複觸發不應重發
     r2 = asyncio.run(daemon.evaluate_and_notify(res_firing))
     assert r2 == {"sent": 0, "resolved": 0}
+
+    # A missing result, an offline API and an incomplete snapshot all preserve the alert.
+    for results in ([], [replace(res_ok[0], online=False)], [replace(res_ok[0], snapshot_ready=False)]):
+        assert asyncio.run(daemon.evaluate_and_notify(results)) == {"sent": 0, "resolved": 0}
+        assert daemon.store.get_all_states()[alert.alert_key]["state"] == "firing"
+
+    # Lower severity is still an active condition even when below the notification threshold.
+    downgraded = replace(res_firing[0], alerts=[replace(alert, severity="warning")])
+    assert asyncio.run(daemon.evaluate_and_notify([downgraded]))["resolved"] == 0
     # 3. 恢復正常應發送 1 次綠色恢復通知
     r3 = asyncio.run(daemon.evaluate_and_notify(res_ok))
     assert r3 == {"sent": 0, "resolved": 1}
     assert "已恢復正常" in sent_msgs[-1]
+
+
+def test_service_down_and_recovery_retry_when_all_deliveries_fail(tmp_path: Path) -> None:
+    daemon = TelegramNotifierDaemon(NotifierConfig(chat_ids=["demo"], database_path=str(tmp_path / "retry.db")))
+    alert = NormalizedAlert(
+        alert_key="vsphere:service_down", system_id="vsphere", system_label="vSphere",
+        severity="critical", target="vSphere", title="Service down", message="No response",
+    )
+    offline = MonitorCheckResult("vsphere", "vSphere", "", False, "", alerts=[alert])
+    online = replace(offline, online=True, snapshot_ready=False, alerts=[])
+    sent = iter([False, True, False, True])
+
+    async def fake_send(cid: str, text: str) -> bool:
+        return next(sent)
+
+    daemon.send_telegram = fake_send  # type: ignore[method-assign]
+    assert asyncio.run(daemon.evaluate_and_notify([offline])) == {"sent": 0, "resolved": 0}
+    assert not daemon.store.get_all_states()
+    assert asyncio.run(daemon.evaluate_and_notify([offline])) == {"sent": 1, "resolved": 0}
+    firing_state = daemon.store.get_all_states()[alert.alert_key]
+    assert asyncio.run(daemon.evaluate_and_notify([online])) == {"sent": 0, "resolved": 0}
+    assert daemon.store.get_all_states()[alert.alert_key] == firing_state
+    assert asyncio.run(daemon.evaluate_and_notify([online])) == {"sent": 0, "resolved": 1}
+    assert daemon.store.get_all_states()[alert.alert_key]["state"] == "resolved"
+
+
+def test_empty_and_failed_snapshots_are_not_ready() -> None:
+    target = MonitorTarget(id="vsphere", label="vSphere", url="http://example.test", public_url="")
+    assert not parse_monitor_overview(target, {"snapshot": None}).snapshot_ready
+    for status in ("degraded", "error", "initializing"):
+        assert not parse_monitor_overview(target, {"snapshot": {"collector_status": status}}).snapshot_ready
+    assert parse_monitor_overview(target, {"snapshot": {"collector_status": "ok"}}).snapshot_ready
 
 
 def test_whitelist_command_rejects_stranger(tmp_path: Path) -> None:

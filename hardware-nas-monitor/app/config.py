@@ -137,7 +137,7 @@ def load_config(path: str | Path | None = None, demo_override: bool = False) -> 
         demo_mode=bool(demo_override or app_raw.get("demo_mode", False)),
         auth_enabled=bool(auth_raw.get("enabled", True)),
         auth_username=str(auth_raw.get("username") or "admin"),
-        auth_password=os.environ.get("WEB_AUTH_PASSWORD") or str(auth_raw.get("password") or "CHANGE_ME"),
+        auth_password=os.environ.get("HARDWARE_WEB_PASSWORD") or os.environ.get("WEB_AUTH_PASSWORD") or str(auth_raw.get("password") or "CHANGE_ME"),
         nas_volume_warn_pct=float(al_raw.get("nas_volume_warn_pct") or 80.0),
         nas_volume_crit_pct=float(al_raw.get("nas_volume_crit_pct") or 90.0),
         disk_temp_warn_c=int(al_raw.get("disk_temp_warn_c") or 50),
