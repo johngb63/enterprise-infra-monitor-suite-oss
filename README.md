@@ -47,6 +47,13 @@ flowchart LR
 
 ## Modules
 
+> **Pick only what you need — you do NOT need matching hardware or all 7 dashboards.**  
+> Most modules use standard protocols (Proxmox API, vSphere API, DMTF Redfish, Synology SNMP/DSM, `generic_snmp`, `icmp_only`). Run only the modules for the gear you own and point `portal` / `telegram-notifier` to them:
+> - **Homelab / Small IT (Proxmox + NAS + Alerts):** `proxmox-monitor` + `hardware-nas-monitor` + `telegram-notifier`
+> - **VMware + Networking:** `vsphere-monitor` + `network-monitor` (`generic_snmp` / `icmp_only` / Cisco) + `portal`
+> - **Multi-vendor Server OOB Only:** `hardware-nas-monitor` (Dell iDRAC / HPE iLO / Fujitsu iRMC / Lenovo XCC)
+> - **Vendor-specific (optional):** `asa-vpn-monitor` (Cisco ASA), `fortiwan-monitor` (Fortinet FortiWAN), plus optional MD3820f / Cisco IMC plugins inside `vsphere-monitor`
+
 | Directory | Default Internal Port | Purpose & Key Features |
 |---|---|---|
 | `portal/` | `0.0.0.0:8088` | **Unified SSO Gateway & NOC Overview** with an end-to-end live topology diagram. Isolates all backend monitors on localhost / internal Docker network. |

@@ -46,6 +46,13 @@ flowchart LR
 
 ## 模組清冊
 
+> **不用全裝，也不用跟作者一模一樣的硬體！**  
+> 多數模組採用通用標準協定（Proxmox API、vSphere API、DMTF Redfish、Synology SNMP/DSM、`generic_snmp`、`icmp_only`），只要挑選你環境有的設備啟用即可：
+> - **Homelab / 小型機房（Proxmox + NAS + 告警）：** `proxmox-monitor` + `hardware-nas-monitor` + `telegram-notifier`
+> - **VMware + 交換器：** `vsphere-monitor` + `network-monitor`（支援 `generic_snmp` / `icmp_only` / Cisco）+ `portal`
+> - **純伺服器硬體帶外監控：** `hardware-nas-monitor`（Dell iDRAC / HPE iLO / Fujitsu iRMC / Lenovo XCC 通用）
+> - **特定廠牌（選配）：** `asa-vpn-monitor`（Cisco ASA）、`fortiwan-monitor`（Fortinet FortiWAN），以及 `vsphere-monitor` 內選配的 MD3820f / Cisco IMC 模組
+
 | 目錄 | 預設內部埠 | 監控對象與核心功能 |
 |---|---|---|
 | `portal/` | `0.0.0.0:8088` | **統一單一登入閘道 (SSO)** + 全站 NOC 七合一總覽牆與端到端即時拓樸，將所有子系統隔離於內部網路，僅留單一認證入口 |
