@@ -10,6 +10,14 @@
 
 ---
 
+## 畫面預覽（離線 Demo 模式）
+
+| 全機房端到端即時拓樸圖（SSO Portal） | Proxmox VE Cluster 戰情室 |
+|---|---|
+| ![全機房端到端即時拓樸圖](docs/screenshots/topology.png) | ![Proxmox VE 戰情室](docs/screenshots/proxmox-dashboard.png) |
+
+---
+
 ## 系統架構
 
 ```mermaid

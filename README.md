@@ -12,6 +12,14 @@ A modular, self-hosted **enterprise infrastructure monitoring & NOC dashboard su
 
 ---
 
+## Screenshots (Offline Demo Mode)
+
+| End-to-End Live Topology (SSO Portal) | Proxmox VE Cluster Dashboard |
+|---|---|
+| ![End-to-End Live Topology](docs/screenshots/topology.png) | ![Proxmox VE Dashboard](docs/screenshots/proxmox-dashboard.png) |
+
+---
+
 ## Architecture
 
 ```mermaid
