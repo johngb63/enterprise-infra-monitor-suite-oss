@@ -98,6 +98,7 @@ class AlertConfig:
     bandwidth_warn_percent: float = 80.0
     cpu_warn_percent: float = 80.0
     disk_warn_percent: float = 85.0
+    fanout_web_exclude_cidrs: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -235,6 +236,7 @@ def load_config(config_path: str | Path | None = None, demo_override: bool = Fal
             bandwidth_warn_percent=float(alert_raw.get("bandwidth_warn_percent", 80.0)),
             cpu_warn_percent=float(alert_raw.get("cpu_warn_percent", 80.0)),
             disk_warn_percent=float(alert_raw.get("disk_warn_percent", 85.0)),
+            fanout_web_exclude_cidrs=[str(c).strip() for c in alert_raw.get("fanout_web_exclude_cidrs", []) if str(c).strip()],
         ),
     )
     return settings

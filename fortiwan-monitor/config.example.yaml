@@ -84,3 +84,7 @@ alerts:
   # CPU 與磁碟警告門檻（%）
   cpu_warn_percent: 80
   disk_warn_percent: 85
+  # 內網外連目標數 (INTERNAL_HIGH_FANOUT) 排除一般 Web/DNS 埠 (53/80/443) 的辦公網段 CIDR
+  # （仍會保留敏感埠 23/445/1433/4444 與惡意情資 IP 告警）
+  fanout_web_exclude_cidrs: []
+  #   - "192.168.10.0/24"

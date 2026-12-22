@@ -102,6 +102,7 @@ class MonitorEngine:
             nginx_web_attacks=nginx_attacks,
             window_hours=hours,
             high_freq_deny_threshold=max(5, self.settings.alerts.deny_threshold // 2),
+            fanout_web_exclude_cidrs=self.settings.alerts.fanout_web_exclude_cidrs,
         )
         report["generated_at"] = utc_now_iso()
         report["device_name"] = self.settings.fortiwan.name

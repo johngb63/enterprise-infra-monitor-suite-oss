@@ -144,6 +144,7 @@ def analyze_security_events(
     port_scan_min_ports: int = 3,
     outbound_unique_dst_threshold: int = 400,
     inbound_accept_burst_threshold: int = 250,
+    fanout_web_exclude_cidrs: list[str] | None = None,
 ) -> dict[str, Any]:
     """分析指定視窗內的 FortiWAN Syslog、威脅情資、VM 清冊與 Nginx Web 日誌，產出分級資安報告。"""
     wan_ip_set = wan_ips or set()
@@ -638,9 +639,23 @@ def analyze_security_events(
         )
 
     # 規則 5B：單一內網主機外連異常多不重複公網 IP
+    # 針對設定於 fanout_web_exclude_cidrs 的辦公網段，排除一般 Web/DNS 埠 (53/80/443) 以降低誤報，並保留異常埠掃描偵測
+    _user_web_ports = {53, 80, 443}
+    _exclude_nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for _cidr in (fanout_web_exclude_cidrs or []):
+        try:
+            _exclude_nets.append(ipaddress.ip_network(str(_cidr).strip(), strict=False))
+        except ValueError:
+            continue
     for src_ip, dst_set in out_dsts_by_src.items():
-        if len(dst_set) >= outbound_unique_dst_threshold:
+        _src_obj = _parse_ip(src_ip)
+        if _src_obj is not None and any(_src_obj in _net for _net in _exclude_nets):
+            grp = [e for e in out_events_by_src[src_ip] if int(e.get("dest_port") or 0) not in _user_web_ports]
+            dst_scoped = {e["dest_ip"] for e in grp if e.get("dest_ip")}
+        else:
             grp = out_events_by_src[src_ip]
+            dst_scoped = dst_set
+        if len(dst_scoped) >= outbound_unique_dst_threshold:
             src_named = _fmt_ip(src_ip)
             abnormal_internal_hosts.add(src_named)
             for e in grp:
@@ -655,13 +670,13 @@ def analyze_security_events(
                     "disposition_label": "未阻擋（已由 WAN 送出）",
                     "category": "內網異常外連",
                     "rule_code": "INTERNAL_HIGH_FANOUT",
-                    "title": f"內網主機外連目標數異常偏高：{src_named}（{len(dst_set)} 個外部 IP）",
+                    "title": f"內網主機外連目標數異常偏高：{src_named}（{len(dst_scoped)} 個外部 IP）",
                     "source_summary": src_named,
-                    "target_summary": f"{len(dst_set)} 個不重複公網 IP（總連線 {len(grp)} 次）",
+                    "target_summary": f"{len(dst_scoped)} 個不重複公網 IP（總連線 {len(grp)} 次）",
                     "event_count": len(grp),
                     "first_seen": min(e["received_at"] for e in grp),
                     "last_seen": max(e["received_at"] for e in grp),
-                    "reason": f"內網主機 {src_named} 在 {window_hours} 小時內對外連線至 {len(dst_set)} 個不同公網 IP，超過門檻 {outbound_unique_dst_threshold}。",
+                    "reason": f"內網主機 {src_named} 在 {window_hours} 小時內對外連線至 {len(dst_scoped)} 個不同公網 IP，超過門檻 {outbound_unique_dst_threshold}。",
                     "recommendation": f"確認 {src_named} 是否為更新伺服器、DNS 或監控機；若為一般內部伺服器，建議檢查外連行程。",
                     "evidence": _format_evidence(grp),
                 }
